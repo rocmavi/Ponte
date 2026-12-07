@@ -1,0 +1,98 @@
+import SwiftUI
+
+// Ponto de entrada do app.
+// Requer iOS 17 ou mais novo (usa @Observable e ContentUnavailableView).
+@main
+struct PonteApp: App {
+    @State private var store = AppStore()
+
+    var body: some Scene {
+        WindowGroup {
+            RaizView()
+                .environment(store)
+                .environment(\.locale, Locale(identifier: "pt_BR"))
+        }
+    }
+}
+
+// Decide o que mostrar: telas de entrada (sem conta) ou o app com abas (com conta).
+struct RaizView: View {
+    @Environment(AppStore.self) private var store
+    @State private var caminho = NavigationPath()
+
+    var body: some View {
+        Group {
+            if store.usuarioAtual != nil {
+                MainTabView()
+            } else {
+                telasDeEntrada
+            }
+        }
+        .onChange(of: store.usuarioAtual?.id) { _, _ in
+            caminho = NavigationPath()
+        }
+    }
+
+    private var telasDeEntrada: some View {
+        NavigationStack(path: $caminho) {
+            PaginaInicialView()
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: RotaEntrada.self) { rota in
+                    switch rota {
+                    case .entrar:
+                        EntrarView(modo: .entrar, caminho: $caminho)
+                    case .criarConta(let papel):
+                        EntrarView(modo: .criarConta(papel), caminho: $caminho)
+                    case .cadastro(let papel, let nome, let email, let senhaHash):
+                        if papel == .contratante {
+                            CadastroContratanteView(nome: nome, email: email, senhaHash: senhaHash)
+                        } else {
+                            CadastroInterpreteView(nome: nome, email: email, senhaHash: senhaHash)
+                        }
+                    }
+                }
+        }
+    }
+}
+
+// Barra de abas. O contratante vê "Intérpretes"; o intérprete vê "Agendamentos".
+struct MainTabView: View {
+    @Environment(AppStore.self) private var store
+    @State private var aba: Aba = .inicio
+
+    var body: some View {
+        if let usuario = store.usuarioAtual {
+            let ehContratante = usuario.papel == .contratante
+
+            TabView(selection: $aba) {
+                NavigationStack {
+                    TelaPrincipalView(usuario: usuario, aba: $aba)
+                }
+                .tabItem { Label("Início", systemImage: "house") }
+                .tag(Aba.inicio)
+
+                abaDaLista(ehContratante: ehContratante)
+                    .tabItem {
+                        Label(ehContratante ? "Intérpretes" : "Agendamentos",
+                              systemImage: ehContratante ? "person.2" : "calendar")
+                    }
+                    .tag(Aba.lista)
+
+                NavigationStack {
+                    SeuPerfilView(usuario: usuario)
+                }
+                .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
+                .tag(Aba.perfil)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func abaDaLista(ehContratante: Bool) -> some View {
+        if ehContratante {
+            InterpretesDisponiveisView(irParaInicio: { aba = .inicio })
+        } else {
+            VerAgendamentosView()
+        }
+    }
+}
