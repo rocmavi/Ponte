@@ -37,7 +37,7 @@ struct DataHorarioView: View {
             }
             .buttonStyle(PilulaAzul())
             .padding(.horizontal, 20)
-            .padding(.bottom, 12)
+            .padding(.bottom, 13)
         }
         .navigationTitle("Data e horário")
         .navigationBarTitleDisplayMode(.inline)
