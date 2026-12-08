@@ -13,7 +13,7 @@ struct AgendamentoConfirmadoView: View {
         VStack(spacing: 10) {
             Spacer()
 
-            AvatarQuadrado(simbolo: "checkmark", tamanho: 300, cor: .green)
+            AvatarQuadrado(simbolo: "checkmark", tamanho: 200, cor: Tema.sucesso)
 
             Text("Agendamento confirmado")
                 .font(.title2.bold())
@@ -30,10 +30,19 @@ struct AgendamentoConfirmadoView: View {
             Spacer()
 
             Button("Voltar ao início", action: voltar)
-                .buttonStyle(PilulaAzul())
+                .buttonStyle(PilulaPrincipal())
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
         }
         .navigationBarBackButtonHidden(true)
     }
+}
+
+#Preview {
+    let loja = PreviewDados.comContratante()
+    NavigationStack {
+        AgendamentoConfirmadoView(agendamentoID: loja.agendamentos[0].id, voltar: {})
+    }
+    .environment(loja)
+    .temaPonte()
 }

@@ -6,7 +6,7 @@ struct PaginaInicialView: View {
         VStack(spacing: 14) {
             Spacer()
 
-          //  AvatarQuadrado(simbolo: "link", tamanho: 240)
+            AvatarQuadrado(simbolo: "link", tamanho: 240)
 
             Text("Ponte")
                 .font(.largeTitle.bold())
@@ -23,12 +23,12 @@ struct PaginaInicialView: View {
             NavigationLink(value: RotaEntrada.criarConta(.interprete)) {
                 Text("Sou intérprete")
             }
-            .buttonStyle(PilulaAzul())
+            .buttonStyle(PilulaPrincipal())
 
             NavigationLink(value: RotaEntrada.criarConta(.contratante)) {
                 Text("Sou contratante")
             }
-            .buttonStyle(PilulaAzul())
+            .buttonStyle(PilulaPrincipal())
 
             NavigationLink(value: RotaEntrada.entrar) {
                 Text("Já tenho conta. Entrar")
@@ -40,4 +40,10 @@ struct PaginaInicialView: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
     }
+}
+
+#Preview {
+    NavigationStack { PaginaInicialView() }
+        .environment(PreviewDados.semLogin())
+        .temaPonte()
 }

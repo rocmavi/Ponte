@@ -28,10 +28,17 @@ struct TelaPrincipalView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button { aba = .perfil } label: {
-                        AvatarQuadrado(simbolo: "person.fill", tamanho: 72)
+                    // Tocar na foto abre o menu com "Meu perfil" e "Sair".
+                    Menu {
+                        Button { aba = .perfil } label: {
+                            Label("Meu perfil", systemImage: "person.crop.circle")
+                        }
+                        Button(role: .destructive) { store.sair() } label: {
+                            Label("Sair", systemImage: "rectangle.portrait.and.arrow.right")
+                        }
+                    } label: {
+                        FotoDoUsuario(usuario: usuario, tamanho: 72)
                     }
-                    .buttonStyle(.plain)
                 }
 
                 if ehContratante {
@@ -96,4 +103,20 @@ struct TelaPrincipalView: View {
         }
         .buttonStyle(.plain)
     }
+}
+
+#Preview("Contratante") {
+    NavigationStack {
+        TelaPrincipalView(usuario: PreviewDados.contratante, aba: .constant(.inicio))
+    }
+    .environment(PreviewDados.comContratante())
+    .temaPonte()
+}
+
+#Preview("Intérprete") {
+    NavigationStack {
+        TelaPrincipalView(usuario: PreviewDados.interprete, aba: .constant(.inicio))
+    }
+    .environment(PreviewDados.comInterprete())
+    .temaPonte()
 }

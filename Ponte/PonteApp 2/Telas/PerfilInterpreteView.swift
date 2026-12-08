@@ -10,7 +10,7 @@ struct PerfilInterpreteView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(spacing: 24) {
-                        AvatarQuadrado(simbolo: "person.fill", tamanho: 200)
+                        FotoDoUsuario(usuario: interprete, tamanho: 200)
                             .padding(.top, 16)
 
                         VStack(spacing: 0) {
@@ -26,7 +26,7 @@ struct PerfilInterpreteView: View {
                 NavigationLink(value: RotaAgendamento.dataHorario(interpreteID)) {
                     Text("Escolher data e horário")
                 }
-                .buttonStyle(PilulaAzul())
+                .buttonStyle(PilulaPrincipal())
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
             }
@@ -36,4 +36,10 @@ struct PerfilInterpreteView: View {
             ContentUnavailableView("Intérprete não encontrado", systemImage: "questionmark.circle")
         }
     }
+}
+
+#Preview {
+    NavigationStack { PerfilInterpreteView(interpreteID: PreviewDados.interprete.id) }
+        .environment(PreviewDados.comContratante())
+        .temaPonte()
 }

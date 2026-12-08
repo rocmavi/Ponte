@@ -11,6 +11,7 @@ struct PonteApp: App {
             RaizView()
                 .environment(store)
                 .environment(\.locale, Locale(identifier: "pt_BR"))
+                .temaPonte()
         }
     }
 }
@@ -28,6 +29,7 @@ struct RaizView: View {
                 telasDeEntrada
             }
         }
+        // Ao entrar ou sair, limpa a pilha de telas para não reabrir telas antigas.
         .onChange(of: store.usuarioAtual?.id) { _, _ in
             caminho = NavigationPath()
         }
@@ -40,14 +42,16 @@ struct RaizView: View {
                 .navigationDestination(for: RotaEntrada.self) { rota in
                     switch rota {
                     case .entrar:
-                        EntrarView(modo: .entrar, caminho: $caminho)
+                        EntrarView(caminho: $caminho)
                     case .criarConta(let papel):
-                        EntrarView(modo: .criarConta(papel), caminho: $caminho)
-                    case .cadastro(let papel, let nome, let email, let senhaHash):
+                        CriarContaView(papelInicial: papel, caminho: $caminho)
+                    case .esqueciSenha:
+                        EsqueciSenhaView()
+                    case .cadastro(let papel, let dados):
                         if papel == .contratante {
-                            CadastroContratanteView(nome: nome, email: email, senhaHash: senhaHash)
+                            CadastroContratanteView(dados: dados)
                         } else {
-                            CadastroInterpreteView(nome: nome, email: email, senhaHash: senhaHash)
+                            CadastroInterpreteView(dados: dados)
                         }
                     }
                 }
@@ -95,4 +99,30 @@ struct MainTabView: View {
             VerAgendamentosView()
         }
     }
+}
+
+#Preview("App completo (contratante)") {
+    MainTabView()
+        .environment(PreviewDados.comContratante())
+        .temaPonte()
+}
+
+#Preview("App completo (intérprete)") {
+    MainTabView()
+        .environment(PreviewDados.comInterprete())
+        .temaPonte()
+}
+
+#Preview("App completo (contratante, escuro)") {
+    MainTabView()
+        .environment(PreviewDados.comContratante())
+        .temaPonte()
+        .preferredColorScheme(.dark)
+}
+
+#Preview("App completo (intérprete, escuro)") {
+    MainTabView()
+        .environment(PreviewDados.comInterprete())
+        .temaPonte()
+        .preferredColorScheme(.dark)
 }

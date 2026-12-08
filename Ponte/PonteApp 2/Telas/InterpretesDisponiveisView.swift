@@ -22,7 +22,7 @@ struct InterpretesDisponiveisView: View {
                         NavigationLink(value: RotaAgendamento.perfilInterprete(interprete.id)) {
                             CartaoArea {
                                 HStack(spacing: 14) {
-                                    AvatarQuadrado(simbolo: "person.fill", tamanho: 56)
+                                    FotoDoUsuario(usuario: interprete, tamanho: 56)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(interprete.nome).font(.headline)
                                         Text(interprete.linguas).foregroundStyle(.secondary)
@@ -32,8 +32,8 @@ struct InterpretesDisponiveisView: View {
                                         .font(.caption)
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
-                                        .background(Capsule().fill(Color.green.opacity(0.15)))
-                                        .foregroundStyle(.green)
+                                        .background(Capsule().fill(Tema.sucesso.opacity(0.15)))
+                                        .foregroundStyle(Tema.sucesso)
                                 }
                             }
                         }
@@ -62,4 +62,10 @@ struct InterpretesDisponiveisView: View {
         caminho = NavigationPath()
         irParaInicio()
     }
+}
+
+#Preview {
+    InterpretesDisponiveisView(irParaInicio: {})
+        .environment(PreviewDados.comContratante())
+        .temaPonte()
 }

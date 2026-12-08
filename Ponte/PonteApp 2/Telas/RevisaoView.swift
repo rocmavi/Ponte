@@ -30,7 +30,7 @@ struct RevisaoView: View {
             Spacer()
 
             Button("Agendar intérprete", action: agendar)
-                .buttonStyle(PilulaAzul())
+                .buttonStyle(PilulaPrincipal())
                 .disabled(!localPreenchido)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
@@ -48,4 +48,14 @@ struct RevisaoView: View {
             mensagemDeErro = error.localizedDescription
         }
     }
+}
+
+#Preview {
+    NavigationStack {
+        RevisaoView(interpreteID: PreviewDados.interprete.id,
+                    inicio: PreviewDados.daquiATresDias,
+                    caminho: .constant(NavigationPath()))
+    }
+    .environment(PreviewDados.comContratante())
+    .temaPonte()
 }

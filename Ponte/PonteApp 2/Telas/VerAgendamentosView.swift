@@ -44,3 +44,9 @@ struct VerAgendamentosView: View {
         }
     }
 }
+
+#Preview {
+    VerAgendamentosView()
+        .environment(PreviewDados.comInterprete())
+        .temaPonte()
+}

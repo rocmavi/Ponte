@@ -35,11 +35,19 @@ struct DataHorarioView: View {
             Button("Continuar") {
                 caminho.append(RotaAgendamento.revisao(interpreteID, inicio))
             }
-            .buttonStyle(PilulaAzul())
+            .buttonStyle(PilulaPrincipal())
             .padding(.horizontal, 20)
-            .padding(.bottom, 13)
+            .padding(.bottom, 12)
         }
         .navigationTitle("Data e horário")
         .navigationBarTitleDisplayMode(.inline)
     }
+}
+
+#Preview {
+    NavigationStack {
+        DataHorarioView(interpreteID: PreviewDados.interprete.id, caminho: .constant(NavigationPath()))
+    }
+    .environment(PreviewDados.comContratante())
+    .temaPonte()
 }

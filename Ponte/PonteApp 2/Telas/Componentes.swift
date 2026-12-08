@@ -3,8 +3,8 @@ import UIKit
 
 // Peças visuais reaproveitadas pelas telas (parecidas com o wireframe).
 
-// Botão azul em formato de pílula, como nos wireframes.
-struct PilulaAzul: ButtonStyle {
+// Botão em formato de pílula, na cor principal do app.
+struct PilulaPrincipal: ButtonStyle {
     @Environment(\.isEnabled) private var habilitado
 
     func makeBody(configuration: Configuration) -> some View {
@@ -13,33 +13,63 @@ struct PilulaAzul: ButtonStyle {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
-            .background(Capsule().fill(Color.accentColor))
+            .background(Capsule().fill(Tema.principal))
             .opacity(habilitado ? (configuration.isPressed ? 0.8 : 1) : 0.4)
     }
 }
 
-// Quadrado branco com sombra (espaço da logo ou da foto).
+// Quadrado com sombra (espaço da logo ou da foto).
+// No modo escuro a sombra não aparece, então usamos fundo mais claro e um contorno fino.
+// Se houver uma imagem, ela preenche o quadrado; senão aparece o símbolo.
 struct AvatarQuadrado: View {
     var simbolo = "person.fill"
     var tamanho: CGFloat = 160
     var cor: Color = .secondary
+    var imagem: UIImage? = nil
+    @Environment(\.colorScheme) private var esquema
 
     var body: some View {
-        RoundedRectangle(cornerRadius: tamanho * 0.22, style: .continuous)
-            .fill(Color(.systemBackground))
+        let forma = RoundedRectangle(cornerRadius: tamanho * 0.22, style: .continuous)
+
+        forma
+            .fill(Tema.superficie)
             .frame(width: tamanho, height: tamanho)
-            .shadow(color: .black.opacity(0.15), radius: 20, y: 10)
             .overlay {
-                Image(systemName: simbolo)
-                    .font(.system(size: tamanho * 0.35))
-                    .foregroundStyle(cor)
+                if let imagem {
+                    Image(uiImage: imagem)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: tamanho, height: tamanho)
+                        .clipShape(forma)
+                } else {
+                    Image(systemName: simbolo)
+                        .font(.system(size: tamanho * 0.35))
+                        .foregroundStyle(cor)
+                }
             }
+            .overlay {
+                forma.strokeBorder(Tema.borda, lineWidth: 1)
+            }
+            .shadow(color: esquema == .dark ? Color.clear : Color.black.opacity(0.15), radius: 20, y: 10)
+    }
+}
+
+// Foto de uma pessoa (ou o símbolo, se ela ainda não escolheu foto).
+struct FotoDoUsuario: View {
+    let usuario: Usuario
+    var tamanho: CGFloat = 160
+    var simbolo = "person.fill"
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        AvatarQuadrado(simbolo: simbolo, tamanho: tamanho, imagem: store.foto(de: usuario))
     }
 }
 
 // Cartão arredondado ("Content Area" do wireframe).
 struct CartaoArea<Conteudo: View>: View {
     let conteudo: Conteudo
+    @Environment(\.colorScheme) private var esquema
 
     init(@ViewBuilder conteudo: () -> Conteudo) {
         self.conteudo = conteudo()
@@ -51,9 +81,13 @@ struct CartaoArea<Conteudo: View>: View {
             .padding(20)
             .background(
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(Color(.systemBackground))
+                    .fill(Tema.superficie)
             )
-            .shadow(color: .black.opacity(0.1), radius: 12, y: 4)
+            .overlay {
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .strokeBorder(Tema.borda, lineWidth: 1)
+            }
+            .shadow(color: esquema == .dark ? Color.clear : Color.black.opacity(0.1), radius: 12, y: 4)
     }
 }
 
@@ -106,6 +140,43 @@ struct LinhaInfo: View {
             }
             .padding(.vertical, 14)
             Divider()
+        }
+    }
+}
+
+// Linha "Título / Escolha" (menu com opções).
+struct LinhaEscolha: View {
+    let titulo: String
+    let opcoes: [String]
+    @Binding var selecao: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
+                Text(titulo)
+                    .frame(width: 110, alignment: .leading)
+                Picker(titulo, selection: $selecao) {
+                    ForEach(opcoes, id: \.self) { Text($0).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                Spacer()
+            }
+            .padding(.vertical, 8)
+            Divider()
+        }
+    }
+}
+
+// "ou continue com" entre duas linhas finas.
+struct SeparadorOu: View {
+    var texto = "ou continue com"
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
+            Text(texto).font(.footnote).foregroundStyle(.secondary)
+            Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
         }
     }
 }
