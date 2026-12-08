@@ -8,12 +8,10 @@ struct CadastroContratanteView: View {
     @State private var nome: String
     @State private var email: String
     @State private var organizacao = ""
-    @State private var tipo = "Empresa"
+    @State private var tipo = ""
     @State private var telefone = ""
     @State private var cidade = ""
     @State private var mensagemDeErro: String?
-
-    private let tipos = ["Empresa", "Escola ou faculdade", "Eventos", "Pessoa física"]
 
     init(dados: DadosBasicos) {
         self.dados = dados
@@ -36,7 +34,7 @@ struct CadastroContratanteView: View {
                                placeholder: "nome@email.com", teclado: .emailAddress)
                     LinhaCampo(titulo: "Organização", texto: $organizacao,
                                placeholder: "Nome da empresa ou escola")
-                    LinhaEscolha(titulo: "Tipo", opcoes: tipos, selecao: $tipo)
+                    LinhaCampo(titulo: "Tipo", texto: $tipo, placeholder: "Empresa ou escola")
                     LinhaCampo(titulo: "Telefone", texto: $telefone,
                                placeholder: "(00) 90000-0000", teclado: .phonePad)
                     LinhaCampo(titulo: "Cidade", texto: $cidade, placeholder: "Sua cidade")

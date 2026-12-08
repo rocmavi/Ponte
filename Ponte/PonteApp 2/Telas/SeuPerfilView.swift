@@ -12,13 +12,24 @@ struct SeuPerfilView: View {
     @State private var telefone = ""
     @State private var cidade = ""
     @State private var organizacao = ""
-    @State private var tipo = "Empresa"
+    @State private var tipo = ""
     @State private var linguas = ""
     @State private var formacao = ""
+    @State private var redesSociais = ""
+    @State private var areas = ""
+    @State private var resumo = ""
     @State private var fotoEscolhida: PhotosPickerItem?
     @State private var mensagemDeErro: String?
+    
+    private var tituloDoResumo: String {
+        usuario.papel == .contratante ? "Sobre a empresa ou sobre você:" : "Sobre mim:"
+    }
 
-    private let tipos = ["Empresa", "Escola ou faculdade", "Eventos", "Pessoa física"]
+    private var dicaDoResumo: String {
+        usuario.papel == .contratante
+            ? "Explique que tipo de empresa é e o que ela faz, ou fale um pouco sobre você"
+            : "Fale um pouco sobre você, sua experiência e como gosta de trabalhar"
+    }
 
     var body: some View {
         ScrollView {
@@ -81,34 +92,40 @@ struct SeuPerfilView: View {
 
     @ViewBuilder
     private var camposDeLeitura: some View {
-        LinhaInfo(titulo: "Nome", valor: usuario.nome)
-        LinhaInfo(titulo: "E-mail", valor: usuario.email)
+        LinhaInfo(titulo: "Nome:", valor: usuario.nome)
+        LinhaInfo(titulo: "E-mail:", valor: usuario.email)
         if usuario.papel == .contratante {
-            LinhaInfo(titulo: "Tipo", valor: usuario.tipoContratante)
-            LinhaInfo(titulo: "Organização", valor: usuario.organizacao)
+            LinhaInfo(titulo: "Tipo:", valor: usuario.tipoContratante)
+            LinhaInfo(titulo: "Organização:", valor: usuario.organizacao)
         } else {
-            LinhaInfo(titulo: "Línguas", valor: usuario.linguas)
-            LinhaInfo(titulo: "Formação", valor: usuario.formacao)
+            LinhaInfo(titulo: "Línguas:", valor: usuario.linguas)
+            LinhaInfo(titulo: "Formação:", valor: usuario.formacao)
+            LinhaInfo(titulo: "Área de atuação:", valor: usuario.areasDeAtuacao)
+            LinhaInfo(titulo: "Redes sociais:", valor: usuario.redesSociais)
+            LinhaInfo(titulo: "Horários:", valor: usuario.resumoDosHorarios)
         }
-        LinhaInfo(titulo: "Telefone", valor: usuario.telefone)
-        LinhaInfo(titulo: "Cidade", valor: usuario.cidade)
+        LinhaInfo(titulo: "Telefone:", valor: usuario.telefone)
+        LinhaInfo(titulo: "Cidade:", valor: usuario.cidade)
+        LinhaInfo(titulo: tituloDoResumo, valor: usuario.resumo)
     }
 
     @ViewBuilder
     private var camposEditaveis: some View {
-        LinhaCampo(titulo: "Nome", texto: $nome, placeholder: "Seu nome")
-        LinhaInfo(titulo: "E-mail", valor: usuario.email)   // o e-mail não muda aqui
+        LinhaCampo(titulo: "Nome:", texto: $nome, placeholder: "Seu nome")
+        LinhaInfo(titulo: "E-mail:", valor: usuario.email)   // o e-mail não muda aqui
         if usuario.papel == .contratante {
-            LinhaEscolha(titulo: "Tipo", opcoes: tipos, selecao: $tipo)
-            LinhaCampo(titulo: "Organização", texto: $organizacao, placeholder: "Nome da empresa ou escola")
+            LinhaCampo(titulo: "Tipo:", texto: $tipo, placeholder: "Que tipo de empresa ou escola")
+            LinhaCampo(titulo: "Organização:", texto: $organizacao, placeholder: "Nome da empresa ou escola")
         } else {
-            LinhaCampo(titulo: "Línguas", texto: $linguas, placeholder: "Libras, Inglês")
-            LinhaCampo(titulo: "Formação", texto: $formacao, placeholder: "Formação ou certificação")
+            LinhaCampo(titulo: "Línguas:", texto: $linguas, placeholder: "Libras, Inglês")
+            LinhaCampo(titulo: "Formação:", texto: $formacao, placeholder: "Formação ou certificação")
+            LinhaCampo(titulo: "Área de atuação:", texto: $areas, placeholder: "Artes, Política, Saúde...")
+            LinhaCampo(titulo: "Redes sociais:", texto: $redesSociais, placeholder: "Instagram, LinkedIn...")
         }
-        LinhaCampo(titulo: "Telefone", texto: $telefone, placeholder: "(00) 90000-0000", teclado: .phonePad)
-        LinhaCampo(titulo: "Cidade", texto: $cidade, placeholder: "Sua cidade")
+        LinhaCampo(titulo: "Telefone:", texto: $telefone, placeholder: "(00) 90000-0000", teclado: .phonePad)
+        LinhaCampo(titulo: "Cidade:", texto: $cidade, placeholder: "Sua cidade")
+        CampoTextoLongo(titulo: tituloDoResumo + " (opcional)", texto: $resumo, placeholder: dicaDoResumo)
     }
-
     // MARK: - Ações
 
     private func comecarEdicao() {
@@ -120,6 +137,9 @@ struct SeuPerfilView: View {
         linguas = usuario.linguas
         formacao = usuario.formacao
         editando = true
+        redesSociais = usuario.redesSociais
+        areas = usuario.areasDeAtuacao
+        resumo = usuario.resumo
     }
 
     private func salvar() {
@@ -132,17 +152,19 @@ struct SeuPerfilView: View {
             u.nome = nomeLimpo
             u.telefone = telefone
             u.cidade = cidade
+            u.resumo = resumo
             if u.papel == .contratante {
                 u.tipoContratante = tipo
                 u.organizacao = organizacao
             } else {
                 u.linguas = linguas
                 u.formacao = formacao
+                u.redesSociais = redesSociais
+                u.areasDeAtuacao = areas
             }
         }
         editando = false
     }
-
     private func carregarFoto(_ item: PhotosPickerItem?) {
         guard let item else { return }
         Task {

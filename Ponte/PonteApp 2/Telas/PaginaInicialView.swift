@@ -5,9 +5,6 @@ struct PaginaInicialView: View {
     var body: some View {
         VStack(spacing: 14) {
             Spacer()
-
-            AvatarQuadrado(simbolo: "link", tamanho: 240)
-
             Text("Ponte")
                 .font(.largeTitle.bold())
                 .padding(.top, 16)
@@ -21,12 +18,7 @@ struct PaginaInicialView: View {
             Spacer()
 
             NavigationLink(value: RotaEntrada.criarConta(.interprete)) {
-                Text("Sou intérprete")
-            }
-            .buttonStyle(PilulaPrincipal())
-
-            NavigationLink(value: RotaEntrada.criarConta(.contratante)) {
-                Text("Sou contratante")
+                Text("Cadastro")
             }
             .buttonStyle(PilulaPrincipal())
 

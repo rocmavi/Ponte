@@ -30,7 +30,8 @@ enum PreviewDados {
         let loja = AppStore(emMemoria: true)
         _ = try? loja.criarConta(interprete)
         _ = try? loja.criarConta(contratante)
-        _ = try? loja.agendar(interprete: interprete.id, inicio: daquiATresDias, local: "Rua Exemplo, 100")
+        _ = try? loja.agendar(interprete: interprete.id, inicio: daquiATresDias,
+                              local: "Rua Exemplo, 100", objetivo: "Palestra aberta ao público")
         return loja
     }
 

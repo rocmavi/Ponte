@@ -14,6 +14,7 @@ enum ErroApp: LocalizedError {
     case semUsuario
     case dataNoPassado
     case horarioOcupado
+    case foraDoHorario
 
     var errorDescription: String? {
         switch self {
@@ -27,6 +28,7 @@ enum ErroApp: LocalizedError {
         case .semUsuario: return "Entre como contratante para agendar."
         case .dataNoPassado: return "Escolha uma data e um horário no futuro."
         case .horarioOcupado: return "Esse intérprete já tem um atendimento nesse horário. Escolha outro horário."
+        case .foraDoHorario: return "O intérprete não atende nesse dia ou horário. Escolha um horário dentro da disponibilidade dele."
         }
     }
 }
@@ -40,7 +42,7 @@ final class AppStore {
     private(set) var agendamentos: [Agendamento] = []
     private(set) var usuarioAtual: Usuario?
 
-    private let chave = "ponte.dados.v2"
+    private let chave = "ponte.dados.v4"
     private let persistir: Bool
     private let cacheFotos = NSCache<NSString, UIImage>()
 
@@ -54,7 +56,7 @@ final class AppStore {
     // MARK: - Consultas
 
     var interpretesDisponiveis: [Usuario] {
-        usuarios.filter { $0.papel == .interprete && $0.disponivel }
+        usuarios.filter { $0.papel == .interprete && $0.disponivel && $0.temHorarios }
     }
 
     func usuario(id: UUID) -> Usuario? {
@@ -208,22 +210,25 @@ final class AppStore {
     }
 
     @discardableResult
-    func agendar(interprete id: UUID, inicio: Date, local: String) throws -> Agendamento {
+    func agendar(interprete id: UUID, inicio: Date, local: String, objetivo: String) throws -> Agendamento {
         guard let contratante = usuarioAtual, contratante.papel == .contratante else {
             throw ErroApp.semUsuario
         }
         guard inicio > Date() else { throw ErroApp.dataNoPassado }
+        guard let interprete = usuario(id: id), interprete.atendeEm(inicio) else {
+            throw ErroApp.foraDoHorario
+        }
         guard horarioLivre(interprete: id, inicio: inicio) else { throw ErroApp.horarioOcupado }
 
         let novo = Agendamento(interpreteID: id,
                                contratanteID: contratante.id,
                                inicio: inicio,
-                               local: local.trimmingCharacters(in: .whitespaces))
+                               local: local.trimmingCharacters(in: .whitespaces),
+                               objetivo: objetivo.trimmingCharacters(in: .whitespacesAndNewlines))
         agendamentos.append(novo)
         salvar()
         return novo
     }
-
     // MARK: - Armazenamento
 
     private struct Dados: Codable {

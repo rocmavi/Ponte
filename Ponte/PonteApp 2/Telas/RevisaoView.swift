@@ -8,30 +8,34 @@ struct RevisaoView: View {
     @Environment(AppStore.self) private var store
 
     @State private var local = ""
+    @State private var objetivo = ""
     @State private var mensagemDeErro: String?
 
-    private var localPreenchido: Bool {
+    private var podeAgendar: Bool {
         !local.trimmingCharacters(in: .whitespaces).isEmpty
+            && !objetivo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
         let interprete = store.usuario(id: interpreteID)
 
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                LinhaInfo(titulo: "Intérprete", valor: interprete?.nome ?? "")
-                LinhaInfo(titulo: "Dia", valor: inicio.textoDia)
-                LinhaInfo(titulo: "Horário", valor: inicio.textoHora)
-                LinhaCampo(titulo: "Local", texto: $local, placeholder: "Endereço do atendimento")
+            ScrollView {
+                VStack(spacing: 0) {
+                    LinhaInfo(titulo: "Intérprete", valor: interprete?.nome ?? "")
+                    LinhaInfo(titulo: "Dia", valor: inicio.textoDia)
+                    LinhaInfo(titulo: "Horário", valor: inicio.textoHora)
+                    LinhaCampo(titulo: "Local", texto: $local, placeholder: "Endereço do atendimento")
+                    CampoTextoLongo(titulo: "Objetivo do atendimento", texto: $objetivo,
+                                    placeholder: "Explique para que você precisa do intérprete nesse local (evento, consulta, aula...)")
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 24)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
-
-            Spacer()
 
             Button("Agendar intérprete", action: agendar)
                 .buttonStyle(PilulaPrincipal())
-                .disabled(!localPreenchido)
+                .disabled(!podeAgendar)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
         }
@@ -42,20 +46,11 @@ struct RevisaoView: View {
 
     private func agendar() {
         do {
-            let novo = try store.agendar(interprete: interpreteID, inicio: inicio, local: local)
+            let novo = try store.agendar(interprete: interpreteID, inicio: inicio,
+                                         local: local, objetivo: objetivo)
             caminho.append(RotaAgendamento.confirmado(novo.id))
         } catch {
             mensagemDeErro = error.localizedDescription
         }
     }
-}
-
-#Preview {
-    NavigationStack {
-        RevisaoView(interpreteID: PreviewDados.interprete.id,
-                    inicio: PreviewDados.daquiATresDias,
-                    caminho: .constant(NavigationPath()))
-    }
-    .environment(PreviewDados.comContratante())
-    .temaPonte()
 }

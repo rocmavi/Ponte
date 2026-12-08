@@ -26,7 +26,11 @@ struct InterpretesDisponiveisView: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(interprete.nome).font(.headline)
                                         Text(interprete.linguas).foregroundStyle(.secondary)
+                                        Text(interprete.areasDeAtuacao)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
                                     }
+                                    
                                     Spacer()
                                     Text("Disponível")
                                         .font(.caption)

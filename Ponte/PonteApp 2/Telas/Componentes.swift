@@ -175,12 +175,11 @@ struct SeparadorOu: View {
     var body: some View {
         HStack(spacing: 12) {
             Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
-            Text(texto).font(.footnote).foregroundStyle(.secondary)
+            Text(texto).font(.footnote).foregroundStyle(.secondary).fixedSize()
             Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
         }
     }
 }
-
 // Mostra uma mensagem de erro em um alerta.
 extension View {
     func alertaDeErro(_ mensagem: Binding<String?>) -> some View {
@@ -204,5 +203,27 @@ extension Date {
 
     var textoHora: String {
         formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(localeBR))
+    }
+}
+// Campo de texto de várias linhas (resumos e objetivos).
+struct CampoTextoLongo: View {
+    let titulo: String
+    @Binding var texto: String
+    var placeholder = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(titulo)
+                TextField(placeholder, text: $texto, axis: .vertical)
+                    .lineLimit(3...6)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Tema.superficie))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1))
+            }
+            .padding(.vertical, 14)
+            Divider()
+        }
     }
 }
