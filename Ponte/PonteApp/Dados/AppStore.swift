@@ -13,8 +13,7 @@ enum ErroApp: LocalizedError {
     case contaNaoEncontrada
     case semUsuario
     case dataNoPassado
-    case horarioOcupado
-    case foraDoHorario
+    case periodoInvalido
 
     var errorDescription: String? {
         switch self {
@@ -25,24 +24,25 @@ enum ErroApp: LocalizedError {
         case .senhasDiferentes: return "As senhas não são iguais."
         case .credenciaisInvalidas: return "E-mail ou senha incorretos."
         case .contaNaoEncontrada: return "Não encontramos uma conta com senha para esse e-mail."
-        case .semUsuario: return "Entre como contratante para agendar."
+        case .semUsuario: return "Entre como contratante para fazer um pedido."
         case .dataNoPassado: return "Escolha uma data e um horário no futuro."
-        case .horarioOcupado: return "Esse intérprete já tem um atendimento nesse horário. Escolha outro horário."
-        case .foraDoHorario: return "O intérprete não atende nesse dia ou horário. Escolha um horário dentro da disponibilidade dele."
+        case .periodoInvalido: return "O horário de fim precisa ser depois do início."
         }
     }
 }
 
 // Guarda tudo em memória e salva em UserDefaults (formato JSON); as fotos ficam em arquivos.
-// Serve para testar o MVP em um aparelho. Para usar com várias pessoas de verdade,
-// troque por um servidor (os dois lados precisam compartilhar os mesmos dados).
+// Serve para testar o MVP em UM aparelho. Para duas pessoas usarem de verdade
+// (cada uma no seu celular), troque por um servidor.
 @Observable
 final class AppStore {
     private(set) var usuarios: [Usuario] = []
     private(set) var agendamentos: [Agendamento] = []
+    private(set) var mensagens: [Mensagem] = []
     private(set) var usuarioAtual: Usuario?
+    private var leituras: [String: Date] = [:]   // última vez que cada pessoa abriu cada conversa
 
-    private let chave = "ponte.dados.v4"
+    private let chave = "ponte.dados.v7"
     private let persistir: Bool
     private let cacheFotos = NSCache<NSString, UIImage>()
 
@@ -56,7 +56,7 @@ final class AppStore {
     // MARK: - Consultas
 
     var interpretesDisponiveis: [Usuario] {
-        usuarios.filter { $0.papel == .interprete && $0.disponivel && $0.temHorarios }
+        usuarios.filter { $0.papel == .interprete && $0.disponivel }
     }
 
     func usuario(id: UUID) -> Usuario? {
@@ -143,7 +143,6 @@ final class AppStore {
     }
 
     // Protótipo: troca a senha direto no aparelho, sem confirmar o e-mail.
-    // No app final, isso vira um e-mail com link, enviado por um servidor.
     func redefinirSenha(email: String, novaSenha: String, confirmacao: String) throws {
         guard novaSenha.count >= 6 else { throw ErroApp.senhaCurta }
         guard novaSenha == confirmacao else { throw ErroApp.senhasDiferentes }
@@ -199,46 +198,120 @@ final class AppStore {
         return imagem
     }
 
-    // MARK: - Agendamento
+    // MARK: - Privacidade
 
-    // Regra simples do MVP: cada atendimento ocupa 1 hora e o mesmo intérprete
-    // não pode ter dois atendimentos que se sobreponham.
-    func horarioLivre(interprete id: UUID, inicio: Date) -> Bool {
-        !agendamentos.contains {
-            $0.interpreteID == id && abs($0.inicio.timeIntervalSince(inicio)) < 3600
+    // O telefone e as redes do intérprete só aparecem depois que ele aceita um pedido
+    // desse contratante. (Para o intérprete ver o contato do contratante vale a mesma regra:
+    // veja PerfilContratanteView, que usa o status do pedido.)
+    func podeVerContatoDoInterprete(_ interprete: Usuario) -> Bool {
+        guard let atual = usuarioAtual else { return false }
+        return agendamentos.contains {
+            $0.interpreteID == interprete.id && $0.contratanteID == atual.id && $0.status == .aceito
         }
     }
 
+    // MARK: - Pedido
+
+    // O contratante só informa dia, início, fim, local e objetivo.
+    // O horário é informativo: quem decide se aceita é o intérprete.
     @discardableResult
-    func agendar(interprete id: UUID, inicio: Date, local: String, objetivo: String) throws -> Agendamento {
+    func agendar(interprete id: UUID, inicio: Date, fim: Date, local: String, objetivo: String) throws -> Agendamento {
         guard let contratante = usuarioAtual, contratante.papel == .contratante else {
             throw ErroApp.semUsuario
         }
+        guard fim > inicio else { throw ErroApp.periodoInvalido }
         guard inicio > Date() else { throw ErroApp.dataNoPassado }
-        guard let interprete = usuario(id: id), interprete.atendeEm(inicio) else {
-            throw ErroApp.foraDoHorario
-        }
-        guard horarioLivre(interprete: id, inicio: inicio) else { throw ErroApp.horarioOcupado }
 
         let novo = Agendamento(interpreteID: id,
                                contratanteID: contratante.id,
                                inicio: inicio,
-                               local: local.trimmingCharacters(in: .whitespaces),
+                               fim: fim,
+                               local: local.trimmingCharacters(in: .whitespacesAndNewlines),
                                objetivo: objetivo.trimmingCharacters(in: .whitespacesAndNewlines))
         agendamentos.append(novo)
         salvar()
         return novo
     }
+
+    // Só o intérprete do pedido responde, e só uma vez (a decisão é final).
+    func responderAgendamento(id: UUID, aceitar: Bool) {
+        guard let atual = usuarioAtual, atual.papel == .interprete,
+              let indice = agendamentos.firstIndex(where: { $0.id == id }),
+              agendamentos[indice].interpreteID == atual.id,
+              agendamentos[indice].status == .pendente else { return }
+        agendamentos[indice].status = aceitar ? .aceito : .recusado
+        salvar()
+    }
+
+    // MARK: - Conversa
+
+    func mensagens(doAgendamento id: UUID) -> [Mensagem] {
+        mensagens.filter { $0.agendamentoID == id }.sorted { $0.data < $1.data }
+    }
+
+    // Só os dois participantes conversam, e só depois que o intérprete aceitou.
+    func podeConversar(no agendamento: Agendamento) -> Bool {
+        guard let atual = usuarioAtual, agendamento.status == .aceito else { return false }
+        return atual.id == agendamento.interpreteID || atual.id == agendamento.contratanteID
+    }
+
+    // Conversas do usuário atual: pedidos aceitos, da mensagem mais recente para a mais antiga.
+    var conversas: [Agendamento] {
+        guard let atual = usuarioAtual else { return [] }
+        return agendamentos
+            .filter { $0.status == .aceito && ($0.interpreteID == atual.id || $0.contratanteID == atual.id) }
+            .sorted { (ultimaData($0)) > (ultimaData($1)) }
+    }
+
+    private func ultimaData(_ agendamento: Agendamento) -> Date {
+        mensagens(doAgendamento: agendamento.id).last?.data ?? agendamento.inicio
+    }
+
+    private func chaveDeLeitura(_ agendamentoID: UUID) -> String? {
+        guard let atual = usuarioAtual else { return nil }
+        return "\(atual.id.uuidString)|\(agendamentoID.uuidString)"
+    }
+
+    // Quantas mensagens do outro lado ainda não foram vistas nesta conversa.
+    func naoLidas(agendamentoID: UUID) -> Int {
+        guard let atual = usuarioAtual, let chave = chaveDeLeitura(agendamentoID) else { return 0 }
+        let visto = leituras[chave] ?? .distantPast
+        return mensagens.filter {
+            $0.agendamentoID == agendamentoID && $0.autorID != atual.id && $0.data > visto
+        }.count
+    }
+
+    var totalNaoLidas: Int {
+        conversas.reduce(0) { $0 + naoLidas(agendamentoID: $1.id) }
+    }
+
+    func marcarComoLida(agendamentoID: UUID) {
+        guard let chave = chaveDeLeitura(agendamentoID), naoLidas(agendamentoID: agendamentoID) > 0 else { return }
+        leituras[chave] = Date()
+        salvar()
+    }
+
+    func enviarMensagem(agendamentoID: UUID, texto: String) {
+        let limpo = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !limpo.isEmpty, let atual = usuarioAtual,
+              let agendamento = agendamento(id: agendamentoID),
+              podeConversar(no: agendamento) else { return }
+        mensagens.append(Mensagem(agendamentoID: agendamentoID, autorID: atual.id, texto: limpo))
+        salvar()
+    }
+
     // MARK: - Armazenamento
 
     private struct Dados: Codable {
         var usuarios: [Usuario]
         var agendamentos: [Agendamento]
+        var mensagens: [Mensagem]
+        var leituras: [String: Date]? = nil
     }
 
     private func salvar() {
         guard persistir else { return }
-        let dados = Dados(usuarios: usuarios, agendamentos: agendamentos)
+        let dados = Dados(usuarios: usuarios, agendamentos: agendamentos, mensagens: mensagens, leituras: leituras)
         if let json = try? JSONEncoder().encode(dados) {
             UserDefaults.standard.set(json, forKey: chave)
         }
@@ -249,19 +322,29 @@ final class AppStore {
               let dados = try? JSONDecoder().decode(Dados.self, from: json) else { return }
         usuarios = dados.usuarios
         agendamentos = dados.agendamentos
+        mensagens = dados.mensagens
+        leituras = dados.leituras ?? [:]
     }
 
     // Intérpretes de exemplo, para a lista não ficar vazia no primeiro teste.
     // Eles não têm senha, então ninguém consegue entrar com essas contas.
-    // Apague isto quando houver intérpretes de verdade.
     private func semearInterpretesDeExemplo() {
         usuarios = [
             Usuario(papel: .interprete, nome: "Júlia Andrade", email: "julia.andrade@exemplo.com", senhaHash: "",
-                    cidade: "Sua cidade", linguas: "Libras", formacao: "Letras-Libras, 2022"),
+                    telefone: "(00) 91111-1111", cidade: "Sua cidade", linguas: "Libras",
+                    formacao: "Letras-Libras, 2022", redesSociais: "@julia.libras",
+                    areasDeAtuacao: "Artes e Cultura",
+                    resumo: "Intérprete de Libras com experiência em teatro, museus e shows."),
             Usuario(papel: .interprete, nome: "Rafael Lima", email: "rafael.lima@exemplo.com", senhaHash: "",
-                    cidade: "Sua cidade", linguas: "Libras", formacao: "Prolibras"),
+                    telefone: "(00) 92222-2222", cidade: "Sua cidade", linguas: "Libras",
+                    formacao: "Prolibras", redesSociais: "linkedin.com/in/rafaellima",
+                    areasDeAtuacao: "Política e Eventos",
+                    resumo: "Atuo em eventos, audiências e conferências."),
             Usuario(papel: .interprete, nome: "Camila Duarte", email: "camila.duarte@exemplo.com", senhaHash: "",
-                    cidade: "Sua cidade", linguas: "Inglês, Espanhol", formacao: "Bacharelado em Letras")
+                    telefone: "(00) 93333-3333", cidade: "Sua cidade", linguas: "Inglês, Espanhol",
+                    formacao: "Bacharelado em Letras", redesSociais: "@camila.interprete",
+                    areasDeAtuacao: "Saúde e Educação",
+                    resumo: "Interpretação simultânea e consecutiva em aulas e consultas.")
         ]
         salvar()
     }

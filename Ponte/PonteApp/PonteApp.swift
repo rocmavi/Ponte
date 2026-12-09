@@ -1,4 +1,5 @@
 import SwiftUI
+import GoogleSignIn
 
 // Ponto de entrada do app.
 // Requer iOS 17 ou mais novo (usa @Observable e ContentUnavailableView).
@@ -81,6 +82,13 @@ struct MainTabView: View {
                               systemImage: ehContratante ? "person.2" : "calendar")
                     }
                     .tag(Aba.lista)
+
+                NavigationStack {
+                    ConversasView()
+                }
+                .tabItem { Label("Conversas", systemImage: "bubble.left.and.bubble.right") }
+                .badge(store.totalNaoLidas)   // bolinha vermelha com o número de mensagens novas
+                .tag(Aba.conversas)
 
                 NavigationStack {
                     SeuPerfilView(usuario: usuario)

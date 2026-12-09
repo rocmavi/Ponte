@@ -175,11 +175,62 @@ struct SeparadorOu: View {
     var body: some View {
         HStack(spacing: 12) {
             Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
-            Text(texto).font(.footnote).foregroundStyle(.secondary).fixedSize()
+            Text(texto)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize()
             Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
         }
     }
 }
+
+// Caixa de texto de várias linhas, com título (resumo, objetivo...).
+struct CampoTextoLongo: View {
+    let titulo: String
+    @Binding var texto: String
+    var placeholder = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(titulo)
+            TextField(placeholder, text: $texto, axis: .vertical)
+                .lineLimit(3...8)
+                .padding(12)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Tema.superficie)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1)
+                )
+        }
+        .padding(.vertical, 10)
+    }
+}
+
+// Etiqueta colorida com a situação do pedido.
+struct EtiquetaDeStatus: View {
+    let status: StatusAgendamento
+
+    private var cor: Color {
+        switch status {
+        case .pendente: return .orange
+        case .aceito: return Tema.sucesso
+        case .recusado: return .red
+        }
+    }
+
+    var body: some View {
+        Text(status.texto)
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(cor.opacity(0.15)))
+            .foregroundStyle(cor)
+    }
+}
+
 // Mostra uma mensagem de erro em um alerta.
 extension View {
     func alertaDeErro(_ mensagem: Binding<String?>) -> some View {
@@ -205,25 +256,30 @@ extension Date {
         formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(localeBR))
     }
 }
-// Campo de texto de várias linhas (resumos e objetivos).
-struct CampoTextoLongo: View {
-    let titulo: String
-    @Binding var texto: String
-    var placeholder = ""
+
+extension Agendamento {
+    // Ex.: "14:00 às 16:00 (2 h)"
+    var textoPeriodo: String {
+        let minutos = Int(fim.timeIntervalSince(inicio) / 60)
+        let duracao = minutos >= 60
+            ? (minutos % 60 == 0 ? "\(minutos / 60) h" : "\(minutos / 60) h \(minutos % 60) min")
+            : "\(minutos) min"
+        return "\(inicio.textoHora) às \(fim.textoHora) (\(duracao))"
+    }
+}
+
+// Bolinha vermelha com o número de mensagens novas (some quando é zero).
+struct BolinhaDeNovas: View {
+    let quantidade: Int
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(titulo)
-                TextField(placeholder, text: $texto, axis: .vertical)
-                    .lineLimit(3...6)
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Tema.superficie))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1))
-            }
-            .padding(.vertical, 14)
-            Divider()
+        if quantidade > 0 {
+            Text(quantidade > 9 ? "9+" : "\(quantidade)")
+                .font(.caption2.bold())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 6)
+                .frame(minWidth: 20, minHeight: 20)
+                .background(Capsule().fill(Color.red))
         }
     }
 }

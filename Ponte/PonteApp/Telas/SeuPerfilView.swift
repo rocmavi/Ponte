@@ -1,7 +1,7 @@
 import SwiftUI
 import PhotosUI
 
-// Tela "Seu perfil": foto, dados editáveis e (para o intérprete) aparecer na lista.
+// Tela "Seu perfil": foto, dados editáveis e (para o intérprete) aparecer na lista e horários.
 // O botão Sair fica no menu da foto, na tela principal.
 struct SeuPerfilView: View {
     let usuario: Usuario
@@ -12,23 +12,25 @@ struct SeuPerfilView: View {
     @State private var telefone = ""
     @State private var cidade = ""
     @State private var organizacao = ""
-    @State private var tipo = ""
+    @State private var tipo = "Empresa"
     @State private var linguas = ""
     @State private var formacao = ""
     @State private var redesSociais = ""
-    @State private var areas = ""
+    @State private var areasDeAtuacao = ""
     @State private var resumo = ""
     @State private var fotoEscolhida: PhotosPickerItem?
     @State private var mensagemDeErro: String?
-    
+
+    private let tipos = ["Empresa", "Escola ou faculdade", "Eventos", "Pessoa física"]
+
+    private var ehInterprete: Bool { usuario.papel == .interprete }
+
     private var tituloDoResumo: String {
-        usuario.papel == .contratante ? "Sobre a empresa ou sobre você:" : "Sobre mim:"
+        ehInterprete ? "Sobre mim" : "Sobre a empresa ou sobre você"
     }
 
     private var dicaDoResumo: String {
-        usuario.papel == .contratante
-            ? "Explique que tipo de empresa é e o que ela faz, ou fale um pouco sobre você"
-            : "Fale um pouco sobre você, sua experiência e como gosta de trabalhar"
+        ehInterprete ? "Conte sua experiência (opcional)" : "Conte quem você é e o que precisa (opcional)"
     }
 
     var body: some View {
@@ -52,7 +54,7 @@ struct SeuPerfilView: View {
                         camposDeLeitura
                     }
 
-                    if usuario.papel == .interprete {
+                    if ehInterprete {
                         Toggle("Aparece na lista", isOn: Binding(
                             get: { usuario.disponivel },
                             set: { novoValor in
@@ -60,6 +62,21 @@ struct SeuPerfilView: View {
                             }
                         ))
                         .padding(.vertical, 8)
+                        Divider()
+
+                        NavigationLink {
+                            HorariosDisponiveisView()
+                        } label: {
+                            HStack {
+                                Text("Horários disponíveis")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 14)
+                        }
+                        .buttonStyle(.plain)
                         Divider()
                     }
                 }
@@ -92,40 +109,40 @@ struct SeuPerfilView: View {
 
     @ViewBuilder
     private var camposDeLeitura: some View {
-        LinhaInfo(titulo: "Nome:", valor: usuario.nome)
-        LinhaInfo(titulo: "E-mail:", valor: usuario.email)
-        if usuario.papel == .contratante {
-            LinhaInfo(titulo: "Tipo:", valor: usuario.tipoContratante)
-            LinhaInfo(titulo: "Organização:", valor: usuario.organizacao)
-        } else {
-            LinhaInfo(titulo: "Línguas:", valor: usuario.linguas)
-            LinhaInfo(titulo: "Formação:", valor: usuario.formacao)
-            LinhaInfo(titulo: "Área de atuação:", valor: usuario.areasDeAtuacao)
-            LinhaInfo(titulo: "Redes sociais:", valor: usuario.redesSociais)
-            LinhaInfo(titulo: "Horários:", valor: usuario.resumoDosHorarios)
-        }
-        LinhaInfo(titulo: "Telefone:", valor: usuario.telefone)
-        LinhaInfo(titulo: "Cidade:", valor: usuario.cidade)
+        LinhaInfo(titulo: "Nome", valor: usuario.nome)
+        LinhaInfo(titulo: "E-mail", valor: usuario.email)
         LinhaInfo(titulo: tituloDoResumo, valor: usuario.resumo)
+        if ehInterprete {
+            LinhaInfo(titulo: "Línguas", valor: usuario.linguas)
+            LinhaInfo(titulo: "Formação", valor: usuario.formacao)
+            LinhaInfo(titulo: "Área de atuação", valor: usuario.areasDeAtuacao)
+            LinhaInfo(titulo: "Redes sociais", valor: usuario.redesSociais)
+        } else {
+            LinhaInfo(titulo: "Tipo", valor: usuario.tipoContratante)
+            LinhaInfo(titulo: "Organização", valor: usuario.organizacao)
+        }
+        LinhaInfo(titulo: "Telefone", valor: usuario.telefone)
+        LinhaInfo(titulo: "Cidade", valor: usuario.cidade)
     }
 
     @ViewBuilder
     private var camposEditaveis: some View {
-        LinhaCampo(titulo: "Nome:", texto: $nome, placeholder: "Seu nome")
-        LinhaInfo(titulo: "E-mail:", valor: usuario.email)   // o e-mail não muda aqui
-        if usuario.papel == .contratante {
-            LinhaCampo(titulo: "Tipo:", texto: $tipo, placeholder: "Que tipo de empresa ou escola")
-            LinhaCampo(titulo: "Organização:", texto: $organizacao, placeholder: "Nome da empresa ou escola")
+        LinhaCampo(titulo: "Nome", texto: $nome, placeholder: "Seu nome")
+        LinhaInfo(titulo: "E-mail", valor: usuario.email)   // o e-mail não muda aqui
+        CampoTextoLongo(titulo: tituloDoResumo, texto: $resumo, placeholder: dicaDoResumo)
+        if ehInterprete {
+            LinhaCampo(titulo: "Línguas", texto: $linguas, placeholder: "Libras, Inglês")
+            LinhaCampo(titulo: "Formação", texto: $formacao, placeholder: "Formação ou certificação")
+            LinhaCampo(titulo: "Área de atuação", texto: $areasDeAtuacao, placeholder: "Ex.: Saúde, Eventos")
+            LinhaCampo(titulo: "Redes sociais", texto: $redesSociais, placeholder: "@usuario, link do LinkedIn")
         } else {
-            LinhaCampo(titulo: "Línguas:", texto: $linguas, placeholder: "Libras, Inglês")
-            LinhaCampo(titulo: "Formação:", texto: $formacao, placeholder: "Formação ou certificação")
-            LinhaCampo(titulo: "Área de atuação:", texto: $areas, placeholder: "Artes, Política, Saúde...")
-            LinhaCampo(titulo: "Redes sociais:", texto: $redesSociais, placeholder: "Instagram, LinkedIn...")
+            LinhaEscolha(titulo: "Tipo", opcoes: tipos, selecao: $tipo)
+            LinhaCampo(titulo: "Organização", texto: $organizacao, placeholder: "Nome da empresa ou escola")
         }
-        LinhaCampo(titulo: "Telefone:", texto: $telefone, placeholder: "(00) 90000-0000", teclado: .phonePad)
-        LinhaCampo(titulo: "Cidade:", texto: $cidade, placeholder: "Sua cidade")
-        CampoTextoLongo(titulo: tituloDoResumo + " (opcional)", texto: $resumo, placeholder: dicaDoResumo)
+        LinhaCampo(titulo: "Telefone", texto: $telefone, placeholder: "(00) 90000-0000", teclado: .phonePad)
+        LinhaCampo(titulo: "Cidade", texto: $cidade, placeholder: "Sua cidade")
     }
+
     // MARK: - Ações
 
     private func comecarEdicao() {
@@ -136,10 +153,10 @@ struct SeuPerfilView: View {
         tipo = usuario.tipoContratante.isEmpty ? "Empresa" : usuario.tipoContratante
         linguas = usuario.linguas
         formacao = usuario.formacao
-        editando = true
         redesSociais = usuario.redesSociais
-        areas = usuario.areasDeAtuacao
+        areasDeAtuacao = usuario.areasDeAtuacao
         resumo = usuario.resumo
+        editando = true
     }
 
     private func salvar() {
@@ -159,12 +176,13 @@ struct SeuPerfilView: View {
             } else {
                 u.linguas = linguas
                 u.formacao = formacao
+                u.areasDeAtuacao = areasDeAtuacao
                 u.redesSociais = redesSociais
-                u.areasDeAtuacao = areas
             }
         }
         editando = false
     }
+
     private func carregarFoto(_ item: PhotosPickerItem?) {
         guard let item else { return }
         Task {

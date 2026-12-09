@@ -26,11 +26,12 @@ struct InterpretesDisponiveisView: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(interprete.nome).font(.headline)
                                         Text(interprete.linguas).foregroundStyle(.secondary)
-                                        Text(interprete.areasDeAtuacao)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                        if !interprete.areasDeAtuacao.isEmpty {
+                                            Text(interprete.areasDeAtuacao)
+                                                .font(.footnote)
+                                                .foregroundStyle(.secondary)
+                                        }
                                     }
-                                    
                                     Spacer()
                                     Text("Disponível")
                                         .font(.caption)
@@ -53,8 +54,8 @@ struct InterpretesDisponiveisView: View {
                     PerfilInterpreteView(interpreteID: id)
                 case .dataHorario(let id):
                     DataHorarioView(interpreteID: id, caminho: $caminho)
-                case .revisao(let id, let inicio):
-                    RevisaoView(interpreteID: id, inicio: inicio, caminho: $caminho)
+                case .revisao(let id, let inicio, let fim):
+                    RevisaoView(interpreteID: id, inicio: inicio, fim: fim, caminho: $caminho)
                 case .confirmado(let agendamentoID):
                     AgendamentoConfirmadoView(agendamentoID: agendamentoID, voltar: voltarAoInicio)
                 }

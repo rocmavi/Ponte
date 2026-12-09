@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Tela 1 (wireframe "Página inicial"): escolher entre intérprete e contratante.
+// Tela 1 (wireframe "Página inicial"): cadastro ou entrar.
 struct PaginaInicialView: View {
     var body: some View {
         VStack(spacing: 14) {
@@ -17,7 +17,7 @@ struct PaginaInicialView: View {
 
             Spacer()
 
-            NavigationLink(value: RotaEntrada.criarConta(.interprete)) {
+            NavigationLink(value: RotaEntrada.criarConta(.contratante)) {
                 Text("Cadastro")
             }
             .buttonStyle(PilulaPrincipal())

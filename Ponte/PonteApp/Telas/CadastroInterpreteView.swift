@@ -11,7 +11,8 @@ struct CadastroInterpreteView: View {
     @State private var cidade = ""
     @State private var linguas = ""
     @State private var formacao = ""
-    @State private var areas = ""
+    @State private var redesSociais = ""
+    @State private var areasDeAtuacao = ""
     @State private var mensagemDeErro: String?
 
     init(dados: DadosBasicos) {
@@ -25,7 +26,7 @@ struct CadastroInterpreteView: View {
         !telefone.trimmingCharacters(in: .whitespaces).isEmpty
             && !cidade.trimmingCharacters(in: .whitespaces).isEmpty
             && !linguas.trimmingCharacters(in: .whitespaces).isEmpty
-            && !areas.trimmingCharacters(in: .whitespaces).isEmpty
+            && !areasDeAtuacao.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var body: some View {
@@ -41,8 +42,10 @@ struct CadastroInterpreteView: View {
                     LinhaCampo(titulo: "Línguas:", texto: $linguas, placeholder: "Libras, Inglês")
                     LinhaCampo(titulo: "Formação:", texto: $formacao,
                                placeholder: "Formação ou certificação")
-                    LinhaCampo(titulo: "Área de atuação:", texto: $areas,
-                               placeholder: "Artes, Política, Saúde...")
+                    LinhaCampo(titulo: "Redes sociais:", texto: $redesSociais,
+                               placeholder: "@usuario, link do LinkedIn")
+                    LinhaCampo(titulo: "Área de atuação:", texto: $areasDeAtuacao,
+                               placeholder: "Ex.: Saúde, Eventos, Educação")
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 24)
@@ -71,7 +74,8 @@ struct CadastroInterpreteView: View {
                                          cidade: cidade,
                                          linguas: linguas,
                                          formacao: formacao,
-                                         areasDeAtuacao: areas))
+                                         redesSociais: redesSociais,
+                                         areasDeAtuacao: areasDeAtuacao))
         } catch {
             mensagemDeErro = error.localizedDescription
         }

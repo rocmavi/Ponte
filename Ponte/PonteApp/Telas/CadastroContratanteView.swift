@@ -13,6 +13,8 @@ struct CadastroContratanteView: View {
     @State private var cidade = ""
     @State private var mensagemDeErro: String?
 
+   // private let tipos = ["Empresa", "Escola ou faculdade", "Eventos", "Pessoa física"]
+
     init(dados: DadosBasicos) {
         self.dados = dados
         _nome = State(initialValue: dados.nome)
@@ -29,15 +31,16 @@ struct CadastroContratanteView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 0) {
-                    LinhaCampo(titulo: "Nome", texto: $nome, placeholder: "Seu nome")
-                    LinhaCampo(titulo: "E-mail", texto: $email,
+                    LinhaCampo(titulo: "Nome:", texto: $nome, placeholder: "Seu nome")
+                    LinhaCampo(titulo: "E-mail:", texto: $email,
                                placeholder: "nome@email.com", teclado: .emailAddress)
-                    LinhaCampo(titulo: "Organização", texto: $organizacao,
+                    LinhaCampo(titulo: "Organização:", texto: $organizacao,
                                placeholder: "Nome da empresa ou escola")
-                    LinhaCampo(titulo: "Tipo", texto: $tipo, placeholder: "Empresa ou escola")
-                    LinhaCampo(titulo: "Telefone", texto: $telefone,
+                    LinhaCampo(titulo: "Tipo:", texto: $tipo,
+                               placeholder: "É empresa ou escola")//opcoes: tipos, selecao: $tipo)
+                    LinhaCampo(titulo: "Telefone:", texto: $telefone,
                                placeholder: "(00) 90000-0000", teclado: .phonePad)
-                    LinhaCampo(titulo: "Cidade", texto: $cidade, placeholder: "Sua cidade")
+                    LinhaCampo(titulo: "Cidade:", texto: $cidade, placeholder: "Sua cidade")
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 24)

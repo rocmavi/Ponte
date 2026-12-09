@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Tela "Agendamento confirmação".
+// Depois de enviar o pedido.
 struct AgendamentoConfirmadoView: View {
     let agendamentoID: UUID
     let voltar: () -> Void
@@ -13,19 +13,27 @@ struct AgendamentoConfirmadoView: View {
         VStack(spacing: 10) {
             Spacer()
 
-            AvatarQuadrado(simbolo: "checkmark", tamanho: 200, cor: Tema.sucesso)
+            AvatarQuadrado(simbolo: "paperplane.fill", tamanho: 200, cor: Tema.sucesso)
 
-            Text("Agendamento confirmado")
+            Text("Pedido enviado")
                 .font(.title2.bold())
                 .padding(.top, 16)
 
             if let agendamento, let interprete {
                 Text(interprete.nome)
-                Text("\(agendamento.inicio.textoDia), \(agendamento.inicio.textoHora)")
+                Text("\(agendamento.inicio.textoDia), \(agendamento.textoPeriodo)")
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                 Text(agendamento.local)
                     .foregroundStyle(.secondary)
             }
+
+            Text("Agora é só esperar a resposta do intérprete. Se ele aceitar, a conversa abre em “Meus pedidos”.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+                .padding(.top, 8)
 
             Spacer()
 

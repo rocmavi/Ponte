@@ -1,6 +1,7 @@
 import SwiftUI
 
-// Tela principal (wireframe "Tela principal"): saudação, avatar no canto e dois cartões.
+// Tela principal: saudação, foto no canto (menu) e cartões.
+// Contratante: "Encontrar intérprete" e "Meus pedidos". Intérprete: pedidos recebidos e perfil.
 struct TelaPrincipalView: View {
     let usuario: Usuario
     @Binding var aba: Aba
@@ -12,9 +13,8 @@ struct TelaPrincipalView: View {
 
     private var ehContratante: Bool { usuario.papel == .contratante }
 
-    // Contratante: próximo atendimento marcado por ele.
-    private var proximoAgendamento: Agendamento? {
-        store.agendamentos(doContratante: usuario.id).first { $0.inicio > Date() }
+    private var pedidosPendentes: Int {
+        store.agendamentos(doInterprete: usuario.id).filter { $0.status == .pendente }.count
     }
 
     var body: some View {
@@ -24,7 +24,7 @@ struct TelaPrincipalView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Olá, \(primeiroNome)")
                             .font(.largeTitle.bold())
-                        Text(ehContratante ? "Encontre um intérprete" : "Veja seus atendimentos")
+                        Text(ehContratante ? "Encontre um intérprete" : "Veja seus pedidos")
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -52,6 +52,8 @@ struct TelaPrincipalView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
+    // MARK: - Contratante
+
     @ViewBuilder
     private var cartoesDoContratante: some View {
         Button { aba = .lista } label: {
@@ -65,19 +67,55 @@ struct TelaPrincipalView: View {
         }
         .buttonStyle(.plain)
 
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Meus pedidos").font(.headline)
+
+            let pedidos = store.agendamentos(doContratante: usuario.id)
+            if pedidos.isEmpty {
+                CartaoArea {
+                    Text("Nenhum pedido ainda").foregroundStyle(.secondary)
+                }
+            } else {
+                ForEach(pedidos) { pedido in
+                    if pedido.status == .aceito {
+                        NavigationLink {
+                            ChatView(agendamentoID: pedido.id)
+                        } label: {
+                            cartaoDoPedido(pedido, abreConversa: true)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        cartaoDoPedido(pedido, abreConversa: false)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func cartaoDoPedido(_ pedido: Agendamento, abreConversa: Bool) -> some View {
         CartaoArea {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Próximo atendimento").font(.headline)
-                if let proximo = proximoAgendamento {
-                    Text(store.usuario(id: proximo.interpreteID)?.nome ?? "Intérprete")
-                    Text("\(proximo.inicio.textoDia), \(proximo.inicio.textoHora)")
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Nenhum agendamento ainda").foregroundStyle(.secondary)
+                HStack {
+                    Text(store.usuario(id: pedido.interpreteID)?.nome ?? "Intérprete")
+                        .font(.headline)
+                    Spacer()
+                    EtiquetaDeStatus(status: pedido.status)
+                    BolinhaDeNovas(quantidade: store.naoLidas(agendamentoID: pedido.id))
+                }
+                Text(pedido.inicio.textoDia).foregroundStyle(.secondary)
+                Text(pedido.textoPeriodo).foregroundStyle(.secondary)
+                if abreConversa {
+                    Label("Abrir conversa", systemImage: "bubble.left.and.bubble.right")
+                        .font(.subheadline)
+                        .foregroundStyle(Tema.destaque)
+                        .padding(.top, 2)
                 }
             }
         }
     }
+
+    // MARK: - Intérprete
 
     @ViewBuilder
     private var cartoesDoInterprete: some View {
@@ -85,8 +123,10 @@ struct TelaPrincipalView: View {
             CartaoArea {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Agendamentos").font(.headline)
-                    Text("\(store.agendamentos(doInterprete: usuario.id).count) no total")
-                        .foregroundStyle(.secondary)
+                    Text(pedidosPendentes == 0
+                         ? "Nenhum pedido esperando resposta"
+                         : "\(pedidosPendentes) esperando a sua resposta")
+                        .foregroundStyle(pedidosPendentes == 0 ? Color.secondary : Color.orange)
                 }
             }
         }
