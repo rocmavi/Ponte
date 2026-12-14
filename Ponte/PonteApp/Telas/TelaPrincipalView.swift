@@ -7,7 +7,6 @@ struct TelaPrincipalView: View {
     let usuario: Usuario
     @Environment(AppStore.self) private var store
     @State private var mostrandoConta = false
-    @State private var cancelandoID: UUID?   // agendamento esperando a confirmação do cancelamento
 
     private var primeiroNome: String {
         usuario.nome.split(separator: " ").first.map(String.init) ?? usuario.nome
@@ -39,17 +38,6 @@ struct TelaPrincipalView: View {
         }
         .fundoPonte()
         .toolbar(.hidden, for: .navigationBar)
-        .alert("Cancelar este agendamento?",
-               isPresented: Binding(get: { cancelandoID != nil },
-                                    set: { if !$0 { cancelandoID = nil } })) {
-            Button("Cancelar agendamento", role: .destructive) {
-                if let id = cancelandoID { store.cancelarAgendamento(id: id) }
-                cancelandoID = nil
-            }
-            Button("Voltar", role: .cancel) { cancelandoID = nil }
-        } message: {
-            Text("O horário volta a ficar livre e o solicitante será avisado. Seu contato deixa de aparecer para ele.")
-        }
         .sheet(isPresented: $mostrandoConta) {
             ContaView(fechar: { mostrandoConta = false })
                 .presentationBackground(Tema.fundo)
@@ -158,18 +146,11 @@ struct TelaPrincipalView: View {
             } else {
                 ForEach(solicitacoes) { solicitacao in
                     // Tocar no cartão abre o perfil do solicitante, onde você aceita ou recusa.
-                    // Nos agendamentos aceitos, arrastar o cartão para o lado mostra "Cancelar".
-                    // Aceito: arrastar mostra "Cancelar". Cancelado ou recusado: mostra "Apagar".
-                    LinhaDeslizavel(rotulo: podeApagar(solicitacao) ? "Apagar" : "Cancelar",
-                                    simbolo: podeApagar(solicitacao) ? "trash" : "calendar.badge.minus",
-                                    ativo: solicitacao.status == .aceito || podeApagar(solicitacao),
-                                    acao: {
-                                        if podeApagar(solicitacao) {
-                                            apagar(solicitacao)
-                                        } else {
-                                            cancelandoID = solicitacao.id
-                                        }
-                                    }) {
+                    // Cancelar é só pelo botão dentro da solicitação. Cancelado ou recusado:
+                    // arrastar o cartão mostra "Apagar".
+                    LinhaDeslizavel(rotulo: "Apagar", simbolo: "trash",
+                                    ativo: podeApagar(solicitacao),
+                                    acao: { apagar(solicitacao) }) {
                         NavigationLink {
                             PerfilContratanteView(agendamento: solicitacao)
                         } label: {
