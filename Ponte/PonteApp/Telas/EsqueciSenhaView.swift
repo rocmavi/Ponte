@@ -18,7 +18,7 @@ struct EsqueciSenhaView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Escreva o e-mail da conta e escolha uma senha nova.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Tema.textoSecundario)
 
                     VStack(spacing: 0) {
                         LinhaCampo(titulo: "E-mail:", texto: $email,
@@ -31,17 +31,17 @@ struct EsqueciSenhaView: View {
 
                     Text("Neste protótipo, a senha é trocada direto no aparelho. No app final, enviaremos um link por e-mail.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Tema.textoSecundario)
+
+                Button("Redefinir senha", action: redefinir)
+                    .buttonStyle(PilulaPrincipal())
+                    .padding(.top, 8)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 24)
             }
-
-            Button("Redefinir senha", action: redefinir)
-                .buttonStyle(PilulaPrincipal())
-                .padding(.horizontal, 20)
-                .padding(.bottom, 12)
         }
+        .fundoPonte()
         .navigationTitle("Esqueci a senha")
         .navigationBarTitleDisplayMode(.inline)
         .alertaDeErro($mensagemDeErro)

@@ -1,10 +1,13 @@
 import SwiftUI
 import PhotosUI
 
-// Tela "Seu perfil": foto, dados editáveis e (para o intérprete) aparecer na lista e horários.
-// O botão Sair fica no menu da foto, na tela principal.
+// Tela "Perfil": foto e dados editáveis. Abre dentro do sheet "Conta"
+// ("Finalizar sessão" no fim da página e botão X). Foto redonda no topo, como no iPhone.
 struct SeuPerfilView: View {
     let usuario: Usuario
+    var comExclusao = true
+    var aoFinalizarSessao: (() -> Void)? = nil
+    var fechar: (() -> Void)? = nil
     @Environment(AppStore.self) private var store
 
     @State private var editando = false
@@ -20,6 +23,7 @@ struct SeuPerfilView: View {
     @State private var resumo = ""
     @State private var fotoEscolhida: PhotosPickerItem?
     @State private var mensagemDeErro: String?
+    @State private var confirmandoRemocaoDaFoto = false
 
     private let tipos = ["Empresa", "Escola ou faculdade", "Eventos", "Pessoa física"]
 
@@ -34,15 +38,69 @@ struct SeuPerfilView: View {
     }
 
     var body: some View {
+        conteudo
+        .background(Tema.fundoAgrupado.ignoresSafeArea())
+        .navigationTitle("Seu perfil")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(editando)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                if editando {
+                    Button { editando = false } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("Cancelar")
+                }
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if editando {
+                    Button(action: salvar) { Image(systemName: "checkmark") }
+                        .accessibilityLabel("Salvar")
+                } else {
+                    Button(action: comecarEdicao) { Image(systemName: "pencil") }
+                        .accessibilityLabel("Editar")
+                    if let fechar { BotaoFechar(acao: fechar) }
+                }
+            }
+        }
+        .onChange(of: fotoEscolhida) { _, item in
+            carregarFoto(item)
+        }
+        .alertaDeErro($mensagemDeErro)
+        .alert("Remover a foto do perfil?", isPresented: $confirmandoRemocaoDaFoto) {
+            Button("Remover foto", role: .destructive) {
+                fotoEscolhida = nil
+                store.removerFotoDoUsuarioAtual()
+            }
+            Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    private var conteudo: some View {
         ScrollView {
             VStack(spacing: 24) {
-                VStack(spacing: 10) {
-                    FotoDoUsuario(usuario: usuario, tamanho: 200)
+                VStack(spacing: 20) {
+                    FotoRedonda(usuario: usuario, tamanho: 190)
+                        .overlay(alignment: .topTrailing) {
+                            // Bolinha "−" para remover a foto, como no iPhone.
+                            if usuario.fotoVersao > 0 {
+                                Button { confirmandoRemocaoDaFoto = true } label: {
+                                    Image(systemName: "minus")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 34, height: 34)
+                                        .background(Circle().fill(Color(white: 0.3).opacity(0.9)))
+                                }
+                                .accessibilityLabel("Remover foto")
+                                .offset(x: -4, y: 8)
+                            }
+                        }
 
                     PhotosPicker(selection: $fotoEscolhida, matching: .images) {
-                        Label(usuario.fotoVersao > 0 ? "Trocar foto" : "Adicionar foto",
-                              systemImage: "camera")
-                            .font(.subheadline)
+                        Text(usuario.fotoVersao > 0 ? "Trocar foto" : "Escolher foto")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Tema.destaque)
+                            .padding(.horizontal, 26)
+                            .padding(.vertical, 12)
+                            .background(Capsule().fill(Tema.superficie))
                     }
                 }
                 .padding(.top, 16)
@@ -53,56 +111,30 @@ struct SeuPerfilView: View {
                     } else {
                         camposDeLeitura
                     }
-
-                    if ehInterprete {
-                        Toggle("Aparece na lista", isOn: Binding(
-                            get: { usuario.disponivel },
-                            set: { novoValor in
-                                store.atualizarUsuarioAtual { $0.disponivel = novoValor }
-                            }
-                        ))
-                        .padding(.vertical, 8)
-                        Divider()
-
-                        NavigationLink {
-                            HorariosDisponiveisView()
-                        } label: {
-                            HStack {
-                                Text("Horários disponíveis")
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 14)
-                        }
-                        .buttonStyle(.plain)
-                        Divider()
-                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, -1)   // esconde o último traço separador
+                .background(Tema.superficie)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .padding(.horizontal, 20)
-            }
-        }
-        .navigationTitle("Seu perfil")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                if editando {
-                    Button("Cancelar") { editando = false }
+
+                // "Finalizar sessão" rola junto com o conteúdo (não fica fixo em cima do teclado).
+                if let aoFinalizarSessao, !editando {
+                    Button("Finalizar sessão", action: aoFinalizarSessao)
+                        .buttonStyle(PilulaPrincipal())
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .padding(.bottom, 32)
+                }
+
+                if comExclusao {
+                    BotaoExcluirConta()
+                        .padding(.top, 8)
+                        .padding(.bottom, 32)
                 }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                if editando {
-                    Button("Salvar", action: salvar)
-                } else {
-                    Button("Editar", action: comecarEdicao)
-                }
-            }
         }
-        .onChange(of: fotoEscolhida) { _, item in
-            carregarFoto(item)
-        }
-        .alertaDeErro($mensagemDeErro)
+        .scrollDismissesKeyboard(.interactively)
     }
 
     // MARK: - Campos
@@ -115,7 +147,23 @@ struct SeuPerfilView: View {
         if ehInterprete {
             LinhaInfo(titulo: "Línguas", valor: usuario.linguas)
             LinhaInfo(titulo: "Formação", valor: usuario.formacao)
-            LinhaInfo(titulo: "Área de atuação", valor: usuario.areasDeAtuacao)
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 16) {
+                    Text("Área de atuação")
+                        .frame(width: 110, alignment: .leading)
+                    if usuario.areasEmEtiquetas.isEmpty {
+                        Text("—").foregroundStyle(Tema.textoSecundario)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        FluxoDeEtiquetas {
+                            ForEach(usuario.areasEmEtiquetas, id: \.self) { Etiqueta(texto: $0) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.vertical, 14)
+                Divider()
+            }
             LinhaInfo(titulo: "Redes sociais", valor: usuario.redesSociais)
         } else {
             LinhaInfo(titulo: "Tipo", valor: usuario.tipoContratante)
@@ -133,7 +181,7 @@ struct SeuPerfilView: View {
         if ehInterprete {
             LinhaCampo(titulo: "Línguas", texto: $linguas, placeholder: "Libras, Inglês")
             LinhaCampo(titulo: "Formação", texto: $formacao, placeholder: "Formação ou certificação")
-            LinhaCampo(titulo: "Área de atuação", texto: $areasDeAtuacao, placeholder: "Ex.: Saúde, Eventos")
+            CampoDeAreas(texto: $areasDeAtuacao)
             LinhaCampo(titulo: "Redes sociais", texto: $redesSociais, placeholder: "@usuario, link do LinkedIn")
         } else {
             LinhaEscolha(titulo: "Tipo", opcoes: tipos, selecao: $tipo)
@@ -196,14 +244,40 @@ struct SeuPerfilView: View {
     }
 }
 
+// Foto redonda do perfil (ou o símbolo de pessoa, se ainda não tem foto).
+private struct FotoRedonda: View {
+    let usuario: Usuario
+    var tamanho: CGFloat = 190
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        Circle()
+            .fill(Tema.superficie)
+            .frame(width: tamanho, height: tamanho)
+            .overlay {
+                if let imagem = store.foto(de: usuario) {
+                    Image(uiImage: imagem)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: tamanho, height: tamanho)
+                        .clipShape(Circle())
+                } else {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: tamanho * 0.38))
+                        .foregroundStyle(Tema.textoSecundario)
+                }
+            }
+    }
+}
+
 #Preview("Contratante") {
-    NavigationStack { SeuPerfilView(usuario: PreviewDados.contratante) }
+    NavigationStack { SeuPerfilView(usuario: PreviewDados.contratante, comExclusao: false, aoFinalizarSessao: {}, fechar: {}) }
         .environment(PreviewDados.comContratante())
         .temaPonte()
 }
 
 #Preview("Intérprete") {
-    NavigationStack { SeuPerfilView(usuario: PreviewDados.interprete) }
+    NavigationStack { SeuPerfilView(usuario: PreviewDados.interprete, comExclusao: false, aoFinalizarSessao: {}, fechar: {}) }
         .environment(PreviewDados.comInterprete())
         .temaPonte()
 }

@@ -67,7 +67,7 @@ struct DataHorarioView: View {
                     } else {
                         Text("Duração: \(duracao)")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Tema.textoSecundario)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
@@ -77,30 +77,31 @@ struct DataHorarioView: View {
                                 .font(.footnote.weight(.medium))
                             Text(interprete.resumoDosHorarios)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Tema.textoSecundario)
 
                             if fimDepoisDoInicio && !interprete.atendeEm(inicio: inicioCompleto, fim: fimCompleto) {
-                                Text("Esse horário está fora do que o intérprete informou. Você ainda pode enviar o pedido; ele decide se aceita.")
+                                Text("Esse horário está fora do que o intérprete informou. Você ainda pode enviar a solicitação; o intérprete decide se aceita.")
                                     .font(.footnote)
                                     .foregroundStyle(.orange)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
+
+                Button("Continuar") {
+                    caminho.append(RotaAgendamento.revisao(interpreteID, inicioCompleto, fimCompleto))
+                }
+                    .buttonStyle(PilulaPrincipal())
+                    .disabled(!fimDepoisDoInicio)
+                    .padding(.top, 8)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
             }
-
-            Button("Continuar") {
-                caminho.append(RotaAgendamento.revisao(interpreteID, inicioCompleto, fimCompleto))
-            }
-            .buttonStyle(PilulaPrincipal())
-            .disabled(!fimDepoisDoInicio)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 12)
         }
+        .fundoPonte()
         .navigationTitle("Data e horário")
+        .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
     }
 }

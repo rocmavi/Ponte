@@ -9,7 +9,7 @@ struct CadastroInterpreteView: View {
     @State private var email: String
     @State private var telefone = ""
     @State private var cidade = ""
-    @State private var linguas = ""
+    @State private var linguas = "Libras"
     @State private var formacao = ""
     @State private var redesSociais = ""
     @State private var areasDeAtuacao = ""
@@ -33,30 +33,29 @@ struct CadastroInterpreteView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 0) {
-                    LinhaCampo(titulo: "Nome:", texto: $nome, placeholder: "Seu nome")
-                    LinhaCampo(titulo: "E-mail:", texto: $email,
+                    LinhaCampo(titulo: "Nome", texto: $nome, placeholder: "Seu nome")
+                    LinhaCampo(titulo: "E-mail", texto: $email,
                                placeholder: "nome@email.com", teclado: .emailAddress)
-                    LinhaCampo(titulo: "Telefone:", texto: $telefone,
+                    LinhaCampo(titulo: "Telefone", texto: $telefone,
                                placeholder: "(00) 90000-0000", teclado: .phonePad)
-                    LinhaCampo(titulo: "Cidade:", texto: $cidade, placeholder: "Sua cidade")
-                    LinhaCampo(titulo: "Línguas:", texto: $linguas, placeholder: "Libras, Inglês")
-                    LinhaCampo(titulo: "Formação:", texto: $formacao,
+                    LinhaCampo(titulo: "Cidade", texto: $cidade, placeholder: "Sua cidade")
+                    LinhaCampo(titulo: "Línguas", texto: $linguas, placeholder: "Libras, Inglês")
+                    LinhaCampo(titulo: "Formação", texto: $formacao,
                                placeholder: "Formação ou certificação")
-                    LinhaCampo(titulo: "Redes sociais:", texto: $redesSociais,
+                    LinhaCampo(titulo: "Redes sociais", texto: $redesSociais,
                                placeholder: "@usuario, link do LinkedIn")
-                    LinhaCampo(titulo: "Área de atuação:", texto: $areasDeAtuacao,
-                               placeholder: "Ex.: Saúde, Eventos, Educação")
+                    CampoDeAreas(texto: $areasDeAtuacao)
+
+                Button("Concluir cadastro", action: concluir)
+                    .buttonStyle(PilulaPrincipal())
+                    .disabled(!podeConcluir)
+                    .padding(.top, 8)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 24)
             }
-
-            Button("Concluir cadastro", action: concluir)
-                .buttonStyle(PilulaPrincipal())
-                .disabled(!podeConcluir)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 12)
         }
+        .fundoPonte()
         .navigationTitle("Cadastro do intérprete")
         .navigationBarTitleDisplayMode(.large)
         .alertaDeErro($mensagemDeErro)

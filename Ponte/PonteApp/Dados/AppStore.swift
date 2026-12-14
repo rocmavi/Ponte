@@ -14,6 +14,8 @@ enum ErroApp: LocalizedError {
     case semUsuario
     case dataNoPassado
     case periodoInvalido
+    case contaDeOutroAparelho
+    case tituloVazio
 
     var errorDescription: String? {
         switch self {
@@ -24,39 +26,99 @@ enum ErroApp: LocalizedError {
         case .senhasDiferentes: return "As senhas não são iguais."
         case .credenciaisInvalidas: return "E-mail ou senha incorretos."
         case .contaNaoEncontrada: return "Não encontramos uma conta com senha para esse e-mail."
-        case .semUsuario: return "Entre como contratante para fazer um pedido."
+        case .semUsuario: return "Entre como solicitante para solicitar um agendamento."
         case .dataNoPassado: return "Escolha uma data e um horário no futuro."
         case .periodoInvalido: return "O horário de fim precisa ser depois do início."
+        case .tituloVazio: return "Escreva um título para o trabalho."
+        case .contaDeOutroAparelho: return "Essa conta foi criada em outro aparelho, e a senha fica só nele. Entre com Apple ou Google, ou crie uma conta com outro e-mail."
         }
     }
 }
 
 // Guarda tudo em memória e salva em UserDefaults (formato JSON); as fotos ficam em arquivos.
-// Serve para testar o MVP em UM aparelho. Para duas pessoas usarem de verdade
-// (cada uma no seu celular), troque por um servidor.
+// Além disso, sincroniza com o CloudKit (banco público): cadastros, pedidos e respostas
+// aparecem nos outros aparelhos. Veja Nuvem.swift e o método sincronizar().
 @Observable
 final class AppStore {
     private(set) var usuarios: [Usuario] = []
     private(set) var agendamentos: [Agendamento] = []
-    private(set) var mensagens: [Mensagem] = []
+    private(set) var trabalhos: [Trabalho] = []   // agenda pessoal do intérprete (só neste aparelho)
     private(set) var usuarioAtual: Usuario?
-    private var leituras: [String: Date] = [:]   // última vez que cada pessoa abriu cada conversa
+    private var agendamentosOcultos: Set<UUID> = []   // cancelados ou recusados que a pessoa apagou da lista (só neste aparelho)
 
     private let chave = "ponte.dados.v7"
     private let persistir: Bool
+    private let nuvem: Nuvem?
     private let cacheFotos = NSCache<NSString, UIImage>()
+
+    // Estado da sincronização com a nuvem.
+    private(set) var avisoNuvem: String?
+    private var sincronizando = false
+    private var falhasSeguidas = 0
+    private var perfisPendentes: Set<UUID> = []   // perfis alterados que ainda não foram enviados
 
     // emMemoria: true não lê nem grava dados no aparelho (usado nos previews do Xcode).
     init(emMemoria: Bool = false) {
         persistir = !emMemoria
+        nuvem = emMemoria ? nil : Nuvem()
         if persistir { carregar() }
         if usuarios.isEmpty { semearInterpretesDeExemplo() }
     }
 
     // MARK: - Consultas
 
+    // Os 3 intérpretes de exemplo só aparecem enquanto não existe nenhum intérprete de verdade.
     var interpretesDisponiveis: [Usuario] {
-        usuarios.filter { $0.papel == .interprete && $0.disponivel }
+        let reais = usuarios.filter { $0.papel == .interprete && $0.disponivel && !Self.ehExemplo($0) }
+        if !reais.isEmpty { return reais }
+        return usuarios.filter { $0.papel == .interprete && $0.disponivel }
+    }
+
+    // Disponível = está no horário de atendimento E não tem nada marcado nesse momento
+    // (solicitação aceita ou trabalho da agenda; os trabalhos pessoais só valem no aparelho do intérprete).
+    func estaDisponivel(_ interprete: Usuario, em momento: Date = Date()) -> Bool {
+        guard interprete.atendeNo(momento: momento) else { return false }
+        return !temCompromisso(interprete: interprete.id, inicio: momento, fim: momento.addingTimeInterval(1))
+    }
+
+    // Já existe algo marcado (solicitação aceita ou trabalho) que cruza com esse período?
+    func temCompromisso(interprete id: UUID, inicio: Date, fim: Date, ignorando: UUID? = nil) -> Bool {
+        let aceito = agendamentos.contains {
+            $0.interpreteID == id && $0.status == .aceito && $0.id != ignorando && $0.inicio < fim && inicio < $0.fim
+        }
+        let proprio = trabalhos.contains {
+            $0.donoID == id && $0.id != ignorando && $0.inicio < fim && inicio < $0.fim
+        }
+        return aceito || proprio
+    }
+
+    func trabalhos(doInterprete id: UUID) -> [Trabalho] {
+        trabalhos.filter { $0.donoID == id }
+    }
+
+    // Cria ou atualiza um trabalho da agenda.
+    func salvarTrabalho(_ trabalho: Trabalho) throws {
+        guard let atual = usuarioAtual, atual.papel == .interprete, trabalho.donoID == atual.id else { return }
+        guard !trabalho.titulo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ErroApp.tituloVazio
+        }
+        guard trabalho.fim > trabalho.inicio else { throw ErroApp.periodoInvalido }
+        if let indice = trabalhos.firstIndex(where: { $0.id == trabalho.id }) {
+            trabalhos[indice] = trabalho
+        } else {
+            trabalhos.append(trabalho)
+        }
+        salvar()
+    }
+
+    func apagarTrabalho(id: UUID) {
+        guard let atual = usuarioAtual else { return }
+        trabalhos.removeAll { $0.id == id && $0.donoID == atual.id }
+        salvar()
+    }
+
+    private static func ehExemplo(_ usuario: Usuario) -> Bool {
+        usuario.email.hasSuffix("@exemplo.com")
     }
 
     func usuario(id: UUID) -> Usuario? {
@@ -68,11 +130,13 @@ final class AppStore {
     }
 
     func agendamentos(doInterprete id: UUID) -> [Agendamento] {
-        agendamentos.filter { $0.interpreteID == id }.sorted { $0.inicio < $1.inicio }
+        agendamentos.filter { $0.interpreteID == id && !agendamentosOcultos.contains($0.id) }
+            .sorted { $0.inicio < $1.inicio }
     }
 
     func agendamentos(doContratante id: UUID) -> [Agendamento] {
-        agendamentos.filter { $0.contratanteID == id }.sorted { $0.inicio < $1.inicio }
+        agendamentos.filter { $0.contratanteID == id && !agendamentosOcultos.contains($0.id) }
+            .sorted { $0.inicio < $1.inicio }
     }
 
     // MARK: - Conta
@@ -116,6 +180,7 @@ final class AppStore {
         usuarios.append(conta)
         usuarioAtual = conta
         salvar()
+        pedirSincronia()
     }
 
     func entrar(email: String, senha: String) throws {
@@ -124,9 +189,13 @@ final class AppStore {
         guard let usuario = usuarios.first(where: {
             $0.email == alvo && !$0.senhaHash.isEmpty && $0.senhaHash == hash
         }) else {
+            if usuarios.contains(where: { $0.email == alvo && $0.senhaHash.isEmpty && $0.provedor == nil && !Self.ehExemplo($0) }) {
+                throw ErroApp.contaDeOutroAparelho
+            }
             throw ErroApp.credenciaisInvalidas
         }
         usuarioAtual = usuario
+        salvar()
     }
 
     // Devolve true se já existia uma conta ligada a esse login social (e entra nela).
@@ -134,6 +203,7 @@ final class AppStore {
     func entrarComSocial(_ conta: ContaSocial) throws -> Bool {
         if let existente = usuarios.first(where: { $0.provedor == conta.provedor && $0.provedorID == conta.id }) {
             usuarioAtual = existente
+            salvar()
             return true
         }
         if !conta.email.isEmpty && emailEmUso(conta.email) {
@@ -157,6 +227,39 @@ final class AppStore {
 
     func sair() {
         usuarioAtual = nil
+        salvar()
+    }
+
+    // Apaga a conta de vez: perfil, foto, agendamentos e a senha lembrada.
+    // Primeiro apaga na nuvem; se não der (sem internet), nada é apagado e a conta continua.
+    @MainActor
+    func excluirContaAtual() async -> Bool {
+        guard let usuario = usuarioAtual else { return false }
+
+        if let nuvem {
+            // Espera uma sincronização em andamento terminar, para ela não recriar a conta.
+            while sincronizando { try? await Task.sleep(for: .milliseconds(200)) }
+            sincronizando = true
+            defer { sincronizando = false }
+
+            let pedidosDaPessoa = agendamentos.filter { $0.contratanteID == usuario.id }.map(\.id)
+            let respostasDaPessoa = agendamentos.filter { $0.interpreteID == usuario.id }.map(\.id)
+            let apagou = await nuvem.excluirConta(usuarioID: usuario.id,
+                                                  pedidos: pedidosDaPessoa,
+                                                  respostas: respostasDaPessoa)
+            guard apagou else { return false }
+        }
+
+        try? FileManager.default.removeItem(at: arquivoDaFoto(usuario.id))
+        if Chaveiro.ler()?.email == usuario.email { Chaveiro.apagar() }
+
+        agendamentos.removeAll { $0.contratanteID == usuario.id || $0.interpreteID == usuario.id }
+        trabalhos.removeAll { $0.donoID == usuario.id }
+        usuarios.removeAll { $0.id == usuario.id }
+        perfisPendentes.remove(usuario.id)
+        usuarioAtual = nil
+        salvar()
+        return true
     }
 
     func atualizarUsuarioAtual(_ alteracao: (inout Usuario) -> Void) {
@@ -165,7 +268,9 @@ final class AppStore {
         alteracao(&usuario)
         usuarios[indice] = usuario
         usuarioAtual = usuario
+        perfisPendentes.insert(usuario.id)
         salvar()
+        pedirSincronia()
     }
 
     // MARK: - Foto de perfil
@@ -185,7 +290,15 @@ final class AppStore {
               let jpeg = imagem.reduzida(ladoMaximo: 600).jpegData(compressionQuality: 0.8) else { return }
         try? FileManager.default.createDirectory(at: pastaDasFotos, withIntermediateDirectories: true)
         try? jpeg.write(to: arquivoDaFoto(usuario.id))
-        atualizarUsuarioAtual { $0.fotoVersao += 1 }
+        atualizarUsuarioAtual { $0.fotoVersao = abs($0.fotoVersao) + 1 }
+    }
+
+    // Tira a foto do perfil. A versão fica negativa (sem foto), mas nunca volta a um número já usado,
+    // assim uma foto nova depois sempre é baixada pelos outros aparelhos.
+    func removerFotoDoUsuarioAtual() {
+        guard let usuario = usuarioAtual, usuario.fotoVersao > 0 else { return }
+        try? FileManager.default.removeItem(at: arquivoDaFoto(usuario.id))
+        atualizarUsuarioAtual { $0.fotoVersao = -abs($0.fotoVersao) }
     }
 
     func foto(de usuario: Usuario) -> UIImage? {
@@ -230,6 +343,7 @@ final class AppStore {
                                objetivo: objetivo.trimmingCharacters(in: .whitespacesAndNewlines))
         agendamentos.append(novo)
         salvar()
+        pedirSincronia()
         return novo
     }
 
@@ -241,63 +355,173 @@ final class AppStore {
               agendamentos[indice].status == .pendente else { return }
         agendamentos[indice].status = aceitar ? .aceito : .recusado
         salvar()
+        pedirSincronia()
     }
 
-    // MARK: - Conversa
-
-    func mensagens(doAgendamento id: UUID) -> [Mensagem] {
-        mensagens.filter { $0.agendamentoID == id }.sorted { $0.data < $1.data }
+    // O intérprete pode cancelar um agendamento que já aceitou (por exemplo, se depois de
+    // conversar no WhatsApp ele não concordar com o combinado). O horário volta a ficar livre
+    // e o contato dele deixa de aparecer para o solicitante.
+    func cancelarAgendamento(id: UUID) {
+        guard let atual = usuarioAtual, atual.papel == .interprete,
+              let indice = agendamentos.firstIndex(where: { $0.id == id }),
+              agendamentos[indice].interpreteID == atual.id,
+              agendamentos[indice].status == .aceito else { return }
+        agendamentos[indice].status = .cancelado
+        salvar()
+        pedirSincronia()
     }
 
-    // Só os dois participantes conversam, e só depois que o intérprete aceitou.
-    func podeConversar(no agendamento: Agendamento) -> Bool {
-        guard let atual = usuarioAtual, agendamento.status == .aceito else { return false }
-        return atual.id == agendamento.interpreteID || atual.id == agendamento.contratanteID
-    }
-
-    // Conversas do usuário atual: pedidos aceitos, da mensagem mais recente para a mais antiga.
-    var conversas: [Agendamento] {
-        guard let atual = usuarioAtual else { return [] }
-        return agendamentos
-            .filter { $0.status == .aceito && ($0.interpreteID == atual.id || $0.contratanteID == atual.id) }
-            .sorted { (ultimaData($0)) > (ultimaData($1)) }
-    }
-
-    private func ultimaData(_ agendamento: Agendamento) -> Date {
-        mensagens(doAgendamento: agendamento.id).last?.data ?? agendamento.inicio
-    }
-
-    private func chaveDeLeitura(_ agendamentoID: UUID) -> String? {
-        guard let atual = usuarioAtual else { return nil }
-        return "\(atual.id.uuidString)|\(agendamentoID.uuidString)"
-    }
-
-    // Quantas mensagens do outro lado ainda não foram vistas nesta conversa.
-    func naoLidas(agendamentoID: UUID) -> Int {
-        guard let atual = usuarioAtual, let chave = chaveDeLeitura(agendamentoID) else { return 0 }
-        let visto = leituras[chave] ?? .distantPast
-        return mensagens.filter {
-            $0.agendamentoID == agendamentoID && $0.autorID != atual.id && $0.data > visto
-        }.count
-    }
-
-    var totalNaoLidas: Int {
-        conversas.reduce(0) { $0 + naoLidas(agendamentoID: $1.id) }
-    }
-
-    func marcarComoLida(agendamentoID: UUID) {
-        guard let chave = chaveDeLeitura(agendamentoID), naoLidas(agendamentoID: agendamentoID) > 0 else { return }
-        leituras[chave] = Date()
+    // Tira da lista um agendamento cancelado ou recusado (arrastar o cartão e tocar em "Apagar").
+    // Só some da lista deste aparelho; o outro lado continua vendo a situação dele.
+    func apagarAgendamentoDaLista(id: UUID) {
+        guard let atual = usuarioAtual,
+              let agendamento = agendamentos.first(where: { $0.id == id }),
+              agendamento.contratanteID == atual.id || agendamento.interpreteID == atual.id,
+              agendamento.status == .cancelado || agendamento.status == .recusado else { return }
+        agendamentosOcultos.insert(id)
         salvar()
     }
 
-    func enviarMensagem(agendamentoID: UUID, texto: String) {
-        let limpo = texto.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !limpo.isEmpty, let atual = usuarioAtual,
-              let agendamento = agendamento(id: agendamentoID),
-              podeConversar(no: agendamento) else { return }
-        mensagens.append(Mensagem(agendamentoID: agendamentoID, autorID: atual.id, texto: limpo))
-        salvar()
+    // MARK: - Nuvem (CloudKit)
+
+    // Pede uma sincronização logo (depois de cadastrar, pedir ou responder).
+    func pedirSincronia() {
+        guard nuvem != nil else { return }
+        Task { await sincronizar() }
+    }
+
+    // 1) baixa tudo da nuvem e junta com o que há no aparelho;
+    // 2) envia o que só existe aqui. Repetida a cada poucos segundos pela RaizView.
+    @MainActor
+    func sincronizar() async {
+        guard let nuvem, !sincronizando else { return }
+        sincronizando = true
+        defer { sincronizando = false }
+
+        do {
+            #if DEBUG
+            // Só nos testes pelo Xcode: cria os tipos de registro no CloudKit (uma vez).
+            if !UserDefaults.standard.bool(forKey: "ponte.esquema.criado") {
+                if await nuvem.prepararEsquema() {
+                    UserDefaults.standard.set(true, forKey: "ponte.esquema.criado")
+                }
+            }
+            #endif
+
+            let remoto = try await nuvem.baixarTudo()
+
+            // Fotos novas ou trocadas.
+            var fotosBaixadas: [UUID: Data] = [:]
+            var fotosFaltando: Set<UUID> = []
+            for u in remoto.usuarios where u.fotoVersao > 0 && !perfisPendentes.contains(u.id) {
+                let versaoLocal = usuarios.first(where: { $0.id == u.id })?.fotoVersao
+                let temArquivo = FileManager.default.fileExists(atPath: arquivoDaFoto(u.id).path)
+                guard versaoLocal != u.fotoVersao || !temArquivo else { continue }
+                if let dados = await nuvem.baixarFoto(de: u.id) {
+                    fotosBaixadas[u.id] = dados
+                } else {
+                    fotosFaltando.insert(u.id)
+                }
+            }
+
+            // Usuários (a senha nunca vai para a nuvem, então mantemos a do aparelho).
+            for var remotoUsuario in remoto.usuarios {
+                if perfisPendentes.contains(remotoUsuario.id) { continue }
+                let indice = usuarios.firstIndex(where: { $0.id == remotoUsuario.id })
+                if let dados = fotosBaixadas[remotoUsuario.id] {
+                    guardarFoto(dados, de: remotoUsuario.id)
+                } else if remotoUsuario.fotoVersao <= 0 {
+                    try? FileManager.default.removeItem(at: arquivoDaFoto(remotoUsuario.id))
+                } else if fotosFaltando.contains(remotoUsuario.id) {
+                    remotoUsuario.fotoVersao = indice.map { usuarios[$0].fotoVersao } ?? 0
+                }
+                if let indice {
+                    remotoUsuario.senhaHash = usuarios[indice].senhaHash
+                    if usuarios[indice] != remotoUsuario { usuarios[indice] = remotoUsuario }
+                } else {
+                    usuarios.append(remotoUsuario)
+                }
+            }
+            if let id = usuarioAtual?.id,
+               let atualizado = usuarios.first(where: { $0.id == id }),
+               atualizado != usuarioAtual {
+                usuarioAtual = atualizado
+            }
+
+            // Pedidos e respostas (pedidos de contas que foram excluídas são ignorados).
+            let idsDasContas = Set(usuarios.map(\.id))
+            func contasExistem(_ a: Agendamento) -> Bool {
+                idsDasContas.contains(a.interpreteID) && idsDasContas.contains(a.contratanteID)
+            }
+            agendamentos.removeAll { !contasExistem($0) }
+            for var pedido in remoto.agendamentos where contasExistem(pedido) {
+                let resposta = remoto.respostas[pedido.id]
+                if let i = agendamentos.firstIndex(where: { $0.id == pedido.id }) {
+                    // A resposta vale para quem está aguardando; e um cancelamento vale para quem já tinha aceitado.
+                    if let resposta,
+                       agendamentos[i].status == .pendente || (agendamentos[i].status == .aceito && resposta == .cancelado) {
+                        agendamentos[i].status = resposta
+                    }
+                } else {
+                    if let resposta { pedido.status = resposta }
+                    agendamentos.append(pedido)
+                }
+            }
+
+            salvar()
+
+            // Envia o que só existe neste aparelho.
+            var tudoEnviado = true
+
+            let idsDosUsuarios = Set(remoto.usuarios.map(\.id))
+            let perfisParaEnviar = usuarios.filter {
+                perfisPendentes.contains($0.id) || (!Self.ehExemplo($0) && !idsDosUsuarios.contains($0.id))
+            }
+            for perfil in perfisParaEnviar {
+                if await nuvem.salvar(usuario: perfil, arquivoDaFoto: arquivoDaFoto(perfil.id)) {
+                    // Se o perfil mudou durante o envio, continua pendente.
+                    if usuarios.first(where: { $0.id == perfil.id }) == perfil { perfisPendentes.remove(perfil.id) }
+                } else {
+                    tudoEnviado = false
+                }
+            }
+
+            let idsDosPedidos = Set(remoto.agendamentos.map(\.id))
+            for pedido in agendamentos where !idsDosPedidos.contains(pedido.id) {
+                if !(await nuvem.salvar(agendamento: pedido)) { tudoEnviado = false }
+            }
+            // Só o intérprete do agendamento grava a resposta (aceitar, recusar ou cancelar).
+            for pedido in agendamentos
+            where pedido.status != .pendente && pedido.interpreteID == usuarioAtual?.id
+                && remoto.respostas[pedido.id] != pedido.status {
+                if !(await nuvem.salvarResposta(agendamentoID: pedido.id, status: pedido.status)) {
+                    tudoEnviado = false
+                }
+            }
+
+            salvar()
+
+            if tudoEnviado {
+                falhasSeguidas = 0
+                mostrarAviso(nil)
+            } else {
+                falhasSeguidas += 1
+                if falhasSeguidas >= 2 { mostrarAviso(await nuvem.motivoDaFalhaAoGravar()) }
+            }
+        } catch {
+            print("Nuvem: erro ao sincronizar:", error)
+            falhasSeguidas += 1
+            if falhasSeguidas >= 2 { mostrarAviso(Nuvem.mensagem(para: error)) }
+        }
+    }
+
+    private func mostrarAviso(_ texto: String?) {
+        if avisoNuvem != texto { avisoNuvem = texto }
+    }
+
+    private func guardarFoto(_ dados: Data, de id: UUID) {
+        try? FileManager.default.createDirectory(at: pastaDasFotos, withIntermediateDirectories: true)
+        try? dados.write(to: arquivoDaFoto(id))
     }
 
     // MARK: - Armazenamento
@@ -305,13 +529,17 @@ final class AppStore {
     private struct Dados: Codable {
         var usuarios: [Usuario]
         var agendamentos: [Agendamento]
-        var mensagens: [Mensagem]
-        var leituras: [String: Date]? = nil
+        var usuarioAtualID: UUID? = nil
+        var trabalhos: [Trabalho]? = nil
+        var perfisPendentes: [UUID]? = nil
+        var ocultos: [UUID]? = nil
     }
 
     private func salvar() {
         guard persistir else { return }
-        let dados = Dados(usuarios: usuarios, agendamentos: agendamentos, mensagens: mensagens, leituras: leituras)
+        let dados = Dados(usuarios: usuarios, agendamentos: agendamentos,
+                      usuarioAtualID: usuarioAtual?.id, trabalhos: trabalhos, perfisPendentes: Array(perfisPendentes),
+                      ocultos: Array(agendamentosOcultos))
         if let json = try? JSONEncoder().encode(dados) {
             UserDefaults.standard.set(json, forKey: chave)
         }
@@ -322,8 +550,12 @@ final class AppStore {
               let dados = try? JSONDecoder().decode(Dados.self, from: json) else { return }
         usuarios = dados.usuarios
         agendamentos = dados.agendamentos
-        mensagens = dados.mensagens
-        leituras = dados.leituras ?? [:]
+        trabalhos = dados.trabalhos ?? []
+        perfisPendentes = Set(dados.perfisPendentes ?? [])
+        agendamentosOcultos = Set(dados.ocultos ?? [])
+        if let id = dados.usuarioAtualID {
+            usuarioAtual = usuarios.first { $0.id == id }
+        }
     }
 
     // Intérpretes de exemplo, para a lista não ficar vazia no primeiro teste.
@@ -333,17 +565,17 @@ final class AppStore {
             Usuario(papel: .interprete, nome: "Júlia Andrade", email: "julia.andrade@exemplo.com", senhaHash: "",
                     telefone: "(00) 91111-1111", cidade: "Sua cidade", linguas: "Libras",
                     formacao: "Letras-Libras, 2022", redesSociais: "@julia.libras",
-                    areasDeAtuacao: "Artes e Cultura",
+                    areasDeAtuacao: "Cultura e arte",
                     resumo: "Intérprete de Libras com experiência em teatro, museus e shows."),
             Usuario(papel: .interprete, nome: "Rafael Lima", email: "rafael.lima@exemplo.com", senhaHash: "",
                     telefone: "(00) 92222-2222", cidade: "Sua cidade", linguas: "Libras",
                     formacao: "Prolibras", redesSociais: "linkedin.com/in/rafaellima",
-                    areasDeAtuacao: "Política e Eventos",
+                    areasDeAtuacao: "Governo, Eventos",
                     resumo: "Atuo em eventos, audiências e conferências."),
             Usuario(papel: .interprete, nome: "Camila Duarte", email: "camila.duarte@exemplo.com", senhaHash: "",
                     telefone: "(00) 93333-3333", cidade: "Sua cidade", linguas: "Inglês, Espanhol",
                     formacao: "Bacharelado em Letras", redesSociais: "@camila.interprete",
-                    areasDeAtuacao: "Saúde e Educação",
+                    areasDeAtuacao: "Saúde, Educação",
                     resumo: "Interpretação simultânea e consecutiva em aulas e consultas.")
         ]
         salvar()

@@ -10,7 +10,7 @@ struct PilulaPrincipal: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.medium))
-            .foregroundStyle(.white)
+            .foregroundStyle(Tema.textoNoBotao)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(Capsule().fill(Tema.principal))
@@ -98,6 +98,7 @@ struct LinhaCampo: View {
     var placeholder = "Valor"
     var seguro = false
     var teclado: UIKeyboardType = .default
+    @State private var mostrarSenha = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -105,7 +106,7 @@ struct LinhaCampo: View {
                 Text(titulo)
                     .frame(width: 110, alignment: .leading)
                 Group {
-                    if seguro {
+                    if seguro && !mostrarSenha {
                         SecureField(placeholder, text: $texto)
                     } else {
                         TextField(placeholder, text: $texto)
@@ -117,6 +118,17 @@ struct LinhaCampo: View {
                                                     : TextInputAutocapitalization.sentences
                 )
                 .autocorrectionDisabled(seguro)
+
+                if seguro {
+                    Button {
+                        mostrarSenha.toggle()
+                    } label: {
+                        Image(systemName: mostrarSenha ? "eye.slash" : "eye")
+                            .foregroundStyle(Tema.textoSecundario)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(mostrarSenha ? "Esconder a senha" : "Mostrar a senha")
+                }
             }
             .padding(.vertical, 14)
             Divider()
@@ -135,7 +147,7 @@ struct LinhaInfo: View {
                 Text(titulo)
                     .frame(width: 110, alignment: .leading)
                 Text(valor.isEmpty ? "—" : valor)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Tema.textoSecundario)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.vertical, 14)
@@ -177,7 +189,7 @@ struct SeparadorOu: View {
             Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
             Text(texto)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Tema.textoSecundario)
                 .fixedSize()
             Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1)
         }
@@ -218,6 +230,7 @@ struct EtiquetaDeStatus: View {
         case .pendente: return .orange
         case .aceito: return Tema.sucesso
         case .recusado: return .red
+        case .cancelado: return .red
         }
     }
 
@@ -265,21 +278,5 @@ extension Agendamento {
             ? (minutos % 60 == 0 ? "\(minutos / 60) h" : "\(minutos / 60) h \(minutos % 60) min")
             : "\(minutos) min"
         return "\(inicio.textoHora) às \(fim.textoHora) (\(duracao))"
-    }
-}
-
-// Bolinha vermelha com o número de mensagens novas (some quando é zero).
-struct BolinhaDeNovas: View {
-    let quantidade: Int
-
-    var body: some View {
-        if quantidade > 0 {
-            Text(quantidade > 9 ? "9+" : "\(quantidade)")
-                .font(.caption2.bold())
-                .foregroundStyle(.white)
-                .padding(.horizontal, 6)
-                .frame(minWidth: 20, minHeight: 20)
-                .background(Capsule().fill(Color.red))
-        }
     }
 }

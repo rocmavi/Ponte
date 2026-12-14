@@ -39,7 +39,7 @@ struct EntrarView: View {
 
                 HStack(spacing: 4) {
                     Text("Não tem conta?")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Tema.textoSecundario)
                     NavigationLink(value: RotaEntrada.criarConta(.contratante)) {
                         Text("Cadastre-se")
                             .fontWeight(.semibold)
@@ -51,6 +51,7 @@ struct EntrarView: View {
             .padding(.top, 24)
             .padding(.bottom, 16)
         }
+        .fundoPonte()
         .navigationTitle("Entrar")
         .navigationBarTitleDisplayMode(.large)
         .onAppear(perform: preencherLembrado)

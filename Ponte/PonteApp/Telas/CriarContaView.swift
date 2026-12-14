@@ -24,9 +24,9 @@ struct CriarContaView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Tipo de cadastro")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Tema.textoSecundario)
                     Picker("Tipo de cadastro", selection: $papel) {
-                        Text("Contratante").tag(PapelUsuario.contratante)
+                        Text("Solicitante").tag(PapelUsuario.contratante)
                         Text("Intérprete").tag(PapelUsuario.interprete)
                     }
                     .pickerStyle(.segmented)
@@ -50,7 +50,7 @@ struct CriarContaView: View {
 
                 HStack(spacing: 4) {
                     Text("Já tem conta?")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Tema.textoSecundario)
                     NavigationLink(value: RotaEntrada.entrar) {
                         Text("Entrar")
                             .fontWeight(.semibold)
@@ -62,6 +62,7 @@ struct CriarContaView: View {
             .padding(.top, 24)
             .padding(.bottom, 16)
         }
+        .fundoPonte()
         .navigationTitle("Criar a conta")
         .navigationBarTitleDisplayMode(.large)
         .alertaDeErro($mensagemDeErro)

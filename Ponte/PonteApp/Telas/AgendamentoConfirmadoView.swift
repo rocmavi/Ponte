@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Depois de enviar o pedido.
+// Sheet que aparece depois de enviar a solicitação.
 struct AgendamentoConfirmadoView: View {
     let agendamentoID: UUID
     let voltar: () -> Void
@@ -15,34 +15,33 @@ struct AgendamentoConfirmadoView: View {
 
             AvatarQuadrado(simbolo: "paperplane.fill", tamanho: 200, cor: Tema.sucesso)
 
-            Text("Pedido enviado")
+            Text("Solicitação enviada")
                 .font(.title2.bold())
                 .padding(.top, 16)
 
             if let agendamento, let interprete {
                 Text(interprete.nome)
                 Text("\(agendamento.inicio.textoDia), \(agendamento.textoPeriodo)")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Tema.textoSecundario)
                     .multilineTextAlignment(.center)
                 Text(agendamento.local)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Tema.textoSecundario)
             }
 
-            Text("Agora é só esperar a resposta do intérprete. Se ele aceitar, a conversa abre em “Meus pedidos”.")
+            Text("Agora é só esperar a resposta do intérprete. Você acompanha em “Meus agendamentos”.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Tema.textoSecundario)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
                 .padding(.top, 8)
 
             Spacer()
 
-            Button("Voltar ao início", action: voltar)
+            Button("Ver meus agendamentos", action: voltar)
                 .buttonStyle(PilulaPrincipal())
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
         }
-        .navigationBarBackButtonHidden(true)
     }
 }
 

@@ -15,7 +15,7 @@ enum PreviewDados {
                                     senhaHash: AppStore.gerarHash("123456"),
                                     telefone: "(00) 98888-8888", cidade: "Sua cidade",
                                     linguas: "Libras", formacao: "Letras-Libras, 2022",
-                                    redesSociais: "@beatriz.libras", areasDeAtuacao: "Educação e Eventos",
+                                    redesSociais: "@beatriz.libras", areasDeAtuacao: "Educação, Eventos",
                                     resumo: "Intérprete de Libras em escolas e eventos.")
 
     static let dadosDoCadastro = DadosBasicos(nome: "Maria Souza", email: "maria@exemplo.com",
@@ -56,12 +56,11 @@ enum PreviewDados {
         return loja
     }
 
-    // Intérprete logado, pedido já aceito e uma mensagem na conversa.
-    static func comConversa() -> AppStore {
+    // Intérprete logado, com o pedido já aceito.
+    static func comPedidoAceito() -> AppStore {
         let loja = comInterprete()
         if let id = loja.agendamentos.first?.id {
             loja.responderAgendamento(id: id, aceitar: true)
-            loja.enviarMensagem(agendamentoID: id, texto: "Olá! Pedido aceito. Vamos combinar os detalhes?")
         }
         return loja
     }

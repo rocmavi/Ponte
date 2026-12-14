@@ -11,7 +11,7 @@ struct PaginaInicialView: View {
 
             Text("Conecte quem precisa de comunicação a quem sabe oferecê-la")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Tema.textoSecundario)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
 
@@ -25,12 +25,13 @@ struct PaginaInicialView: View {
             NavigationLink(value: RotaEntrada.entrar) {
                 Text("Já tenho conta. Entrar")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Tema.textoSecundario)
                     .padding(.vertical, 4)
             }
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
+        .fundoPonte()
     }
 }
 
