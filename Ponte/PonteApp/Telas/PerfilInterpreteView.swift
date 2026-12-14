@@ -33,6 +33,8 @@ struct PerfilInterpreteView: View {
                             LinhaInfo(titulo: "Sobre", valor: interprete.resumo)
                             LinhaInfo(titulo: "Línguas", valor: interprete.linguas)
                             LinhaInfo(titulo: "Formação", valor: interprete.formacao)
+                            LinhaLink(titulo: "Portfólio", valor: interprete.portfolio ?? "")
+                            LinhaAnexo(usuario: interprete)
                             // Áreas em etiquetas.
                             VStack(spacing: 0) {
                                 HStack(alignment: .top, spacing: 16) {

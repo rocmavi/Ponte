@@ -28,10 +28,17 @@ struct Usuario: Identifiable, Codable, Hashable {
     var formacao = ""               // intérprete: formação ou certificação (texto livre)
     var disponivel = true           // intérprete: aparece na lista de disponíveis
     var fotoVersao = 0              // maior que 0 = tem foto (aumenta a cada foto nova); 0 ou negativo = sem foto
-    var redesSociais = ""           // intérprete: Instagram, LinkedIn etc. (texto livre)
+    var redesSociais = ""           // Instagram, LinkedIn etc. (texto livre); intérprete e solicitante
     var areasDeAtuacao = ""         // intérprete: texto livre
     var resumo = ""                 // opcional, só no perfil (intérprete: "Sobre mim")
     var horarios: [DisponibilidadeDia] = DisponibilidadeDia.padrao
+    var portfolio: String? = nil    // link do portfólio (site, Drive, Behance, YouTube...); opcional
+
+    var anexoNome: String? = nil    // arquivo anexado ao portfólio (PDF, imagem...); opcional
+    var anexoVersao: Int? = nil     // maior que 0 = tem arquivo (aumenta a cada arquivo novo)
+
+    var temAnexo: Bool { (anexoVersao ?? 0) > 0 }
+    var temPortfolio: Bool { !(portfolio ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
 }
 
 enum StatusAgendamento: String, Codable, Hashable {

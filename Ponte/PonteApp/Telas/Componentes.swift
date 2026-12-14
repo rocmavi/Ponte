@@ -1,4 +1,5 @@
 import SwiftUI
+import QuickLook
 import UIKit
 
 // Peças visuais reaproveitadas pelas telas (parecidas com o wireframe).
@@ -278,5 +279,86 @@ extension Agendamento {
             ? (minutos % 60 == 0 ? "\(minutos / 60) h" : "\(minutos / 60) h \(minutos % 60) min")
             : "\(minutos) min"
         return "\(inicio.textoHora) às \(fim.textoHora) (\(duracao))"
+    }
+}
+
+
+// Linha "Título / link" que abre no navegador ao tocar. Se não houver link, mostra "—".
+struct LinhaLink: View {
+    let titulo: String
+    let valor: String
+    @Environment(\.openURL) private var abrir
+
+    private var url: URL? {
+        let texto = valor.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !texto.isEmpty, !texto.contains(" ") else { return nil }
+        return URL(string: texto.contains("://") ? texto : "https://" + texto)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 16) {
+                Text(titulo)
+                    .frame(width: 110, alignment: .leading)
+                if let url {
+                    Button { abrir(url) } label: {
+                        Text(valor.trimmingCharacters(in: .whitespacesAndNewlines))
+                            .underline()
+                            .multilineTextAlignment(.leading)
+                    }
+                    .foregroundStyle(Tema.destaque)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Text(valor.isEmpty ? "—" : valor)
+                        .foregroundStyle(Tema.textoSecundario)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.vertical, 14)
+            Divider()
+        }
+    }
+}
+
+
+// Linha "Anexo" do portfólio: mostra o nome do arquivo e abre a pré-visualização ao tocar.
+struct LinhaAnexo: View {
+    let usuario: Usuario
+    @Environment(AppStore.self) private var store
+    @State private var arquivo: URL?
+    @State private var aviso: String?
+
+    var body: some View {
+        if usuario.temAnexo {
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 16) {
+                    Text("Anexo")
+                        .frame(width: 110, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button {
+                            if let url = store.urlDoAnexo(de: usuario) {
+                                arquivo = url
+                            } else {
+                                aviso = "O arquivo ainda está sendo baixado. Tente de novo em instantes."
+                            }
+                        } label: {
+                            Label(usuario.anexoNome ?? "Abrir arquivo", systemImage: "paperclip")
+                                .multilineTextAlignment(.leading)
+                        }
+                        .foregroundStyle(Tema.destaque)
+
+                        if let aviso {
+                            Text(aviso)
+                                .font(.footnote)
+                                .foregroundStyle(Tema.textoSecundario)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, 14)
+                Divider()
+            }
+            .quickLookPreview($arquivo)
+        }
     }
 }

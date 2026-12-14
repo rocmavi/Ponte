@@ -12,6 +12,7 @@ struct CadastroInterpreteView: View {
     @State private var linguas = "Libras"
     @State private var formacao = ""
     @State private var redesSociais = ""
+    @State private var portfolio = ""
     @State private var areasDeAtuacao = ""
     @State private var mensagemDeErro: String?
 
@@ -44,6 +45,8 @@ struct CadastroInterpreteView: View {
                                placeholder: "Formação ou certificação")
                     LinhaCampo(titulo: "Redes sociais", texto: $redesSociais,
                                placeholder: "@usuario, link do LinkedIn")
+                    LinhaCampo(titulo: "Portfólio", texto: $portfolio,
+                               placeholder: "Link do site, Drive ou Behance (opcional)", teclado: .URL)
                     CampoDeAreas(texto: $areasDeAtuacao)
 
                 Button("Concluir cadastro", action: concluir)
@@ -74,7 +77,8 @@ struct CadastroInterpreteView: View {
                                          linguas: linguas,
                                          formacao: formacao,
                                          redesSociais: redesSociais,
-                                         areasDeAtuacao: areasDeAtuacao))
+                                         areasDeAtuacao: areasDeAtuacao,
+                                         portfolio: portfolio.trimmingCharacters(in: .whitespaces).isEmpty ? nil : portfolio))
         } catch {
             mensagemDeErro = error.localizedDescription
         }

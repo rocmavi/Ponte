@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UniformTypeIdentifiers
 
 // Tela "Perfil": foto e dados editáveis. Abre dentro do sheet "Conta"
 // ("Finalizar sessão" no fim da página e botão X). Foto redonda no topo, como no iPhone.
@@ -19,11 +20,13 @@ struct SeuPerfilView: View {
     @State private var linguas = ""
     @State private var formacao = ""
     @State private var redesSociais = ""
+    @State private var portfolio = ""
     @State private var areasDeAtuacao = ""
     @State private var resumo = ""
     @State private var fotoEscolhida: PhotosPickerItem?
     @State private var mensagemDeErro: String?
     @State private var confirmandoRemocaoDaFoto = false
+    @State private var escolhendoArquivo = false
 
     private let tipos = ["Empresa", "Escola ou faculdade", "Eventos", "Pessoa física"]
 
@@ -164,11 +167,13 @@ struct SeuPerfilView: View {
                 .padding(.vertical, 14)
                 Divider()
             }
-            LinhaInfo(titulo: "Redes sociais", valor: usuario.redesSociais)
         } else {
             LinhaInfo(titulo: "Tipo", valor: usuario.tipoContratante)
             LinhaInfo(titulo: "Organização", valor: usuario.organizacao)
         }
+        LinhaInfo(titulo: "Redes sociais", valor: usuario.redesSociais)
+        LinhaLink(titulo: "Portfólio", valor: usuario.portfolio ?? "")
+        LinhaAnexo(usuario: usuario)
         LinhaInfo(titulo: "Telefone", valor: usuario.telefone)
         LinhaInfo(titulo: "Cidade", valor: usuario.cidade)
     }
@@ -182,13 +187,54 @@ struct SeuPerfilView: View {
             LinhaCampo(titulo: "Línguas", texto: $linguas, placeholder: "Libras, Inglês")
             LinhaCampo(titulo: "Formação", texto: $formacao, placeholder: "Formação ou certificação")
             CampoDeAreas(texto: $areasDeAtuacao)
-            LinhaCampo(titulo: "Redes sociais", texto: $redesSociais, placeholder: "@usuario, link do LinkedIn")
         } else {
             LinhaEscolha(titulo: "Tipo", opcoes: tipos, selecao: $tipo)
             LinhaCampo(titulo: "Organização", texto: $organizacao, placeholder: "Nome da empresa ou escola")
         }
+        LinhaCampo(titulo: "Redes sociais", texto: $redesSociais, placeholder: "@usuario, link do LinkedIn")
+        LinhaCampo(titulo: "Portfólio", texto: $portfolio, placeholder: "Link do site, Drive ou Behance", teclado: .URL)
+        linhaDoAnexoEditavel
         LinhaCampo(titulo: "Telefone", texto: $telefone, placeholder: "(00) 90000-0000", teclado: .phonePad)
         LinhaCampo(titulo: "Cidade", texto: $cidade, placeholder: "Sua cidade")
+    }
+
+    // Anexar (ou trocar/remover) um arquivo do portfólio. Vale na hora, como a foto.
+    private var linhaDoAnexoEditavel: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 16) {
+                Text("Anexo")
+                    .frame(width: 110, alignment: .leading)
+                VStack(alignment: .leading, spacing: 10) {
+                    if usuario.temAnexo {
+                        Label(usuario.anexoNome ?? "Arquivo anexado", systemImage: "paperclip")
+                            .foregroundStyle(Tema.textoSecundario)
+                    }
+                    HStack(spacing: 16) {
+                        Button(usuario.temAnexo ? "Trocar arquivo" : "Anexar arquivo") {
+                            escolhendoArquivo = true
+                        }
+                        .foregroundStyle(Tema.destaque)
+                        if usuario.temAnexo {
+                            Button("Remover", role: .destructive) { store.removerAnexoDoUsuarioAtual() }
+                        }
+                    }
+                    Text("PDF, imagem ou outro arquivo de até 10 MB.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.textoSecundario)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 14)
+            Divider()
+        }
+        .fileImporter(isPresented: $escolhendoArquivo, allowedContentTypes: [.pdf, .image, .presentation, .plainText, .rtf]) { resultado in
+            switch resultado {
+            case .success(let url):
+                if let erro = store.anexarArquivoDoUsuarioAtual(url) { mensagemDeErro = erro }
+            case .failure:
+                mensagemDeErro = "Não foi possível abrir o arquivo."
+            }
+        }
     }
 
     // MARK: - Ações
@@ -202,6 +248,7 @@ struct SeuPerfilView: View {
         linguas = usuario.linguas
         formacao = usuario.formacao
         redesSociais = usuario.redesSociais
+        portfolio = usuario.portfolio ?? ""
         areasDeAtuacao = usuario.areasDeAtuacao
         resumo = usuario.resumo
         editando = true
@@ -218,6 +265,8 @@ struct SeuPerfilView: View {
             u.telefone = telefone
             u.cidade = cidade
             u.resumo = resumo
+            u.redesSociais = redesSociais
+            u.portfolio = portfolio.trimmingCharacters(in: .whitespaces).isEmpty ? nil : portfolio.trimmingCharacters(in: .whitespaces)
             if u.papel == .contratante {
                 u.tipoContratante = tipo
                 u.organizacao = organizacao
@@ -225,7 +274,6 @@ struct SeuPerfilView: View {
                 u.linguas = linguas
                 u.formacao = formacao
                 u.areasDeAtuacao = areasDeAtuacao
-                u.redesSociais = redesSociais
             }
         }
         editando = false

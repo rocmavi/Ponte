@@ -27,6 +27,8 @@ struct PerfilContratanteView: View {
                             LinhaInfo(titulo: "Tipo", valor: contratante.tipoContratante)
                             LinhaInfo(titulo: "Organização", valor: contratante.organizacao)
                             LinhaInfo(titulo: "Cidade", valor: contratante.cidade)
+                            LinhaLink(titulo: "Portfólio", valor: contratante.portfolio ?? "")
+                            LinhaAnexo(usuario: contratante)
                             LinhaInfo(titulo: "Dia", valor: atual.inicio.textoDia)
                             LinhaInfo(titulo: "Horário", valor: atual.textoPeriodo)
                             LinhaInfo(titulo: "Local", valor: atual.local)
@@ -38,8 +40,9 @@ struct PerfilContratanteView: View {
                                                 nomeDoContratante: contratante.nome,
                                                 nomeDoInterprete: store.usuarioAtual?.nome ?? ""))
                                 LinhaInfo(titulo: "E-mail", valor: contratante.email)
+                                LinhaInfo(titulo: "Redes sociais", valor: contratante.redesSociais)
                             } else {
-                                Text("O telefone e o e-mail aparecem depois que você aceitar a solicitação.")
+                                Text("O telefone, o e-mail e as redes sociais aparecem depois que você aceitar a solicitação.")
                                     .font(.footnote)
                                     .foregroundStyle(Tema.textoSecundario)
                                     .frame(maxWidth: .infinity, alignment: .leading)

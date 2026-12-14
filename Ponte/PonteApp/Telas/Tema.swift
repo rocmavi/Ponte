@@ -4,26 +4,31 @@ import UIKit
 // Cores do app. Cada cor tem uma versão para o modo claro e outra para o modo escuro.
 // Para trocar a paleta, mude só os números hexadecimais (0xRRGGBB) abaixo.
 enum Tema {
-    // Fundo das telas. No modo escuro é um marrom bem escuro (combina com os cartões),
-    // em vez do preto puro do sistema.
-    static let fundo = Color(claro: 0xFFFFFF, escuro: 0x000000)
+    // Fundo das telas. No modo escuro é um quase-preto levemente azulado
+    // (como no modelo de referência), em vez do preto puro.
+    static let fundo = Color(claro: 0xFFFFFF, escuro: 0x0F0F11)
     // Fundo das listas no estilo dos Ajustes do iPhone: cinza bem claro no modo claro (para os
     // cartões brancos aparecerem) e preto no escuro.
-    static let fundoAgrupado = Color(claro: 0xF2F2F7, escuro: 0x000000)
-    // Botões principais. No escuro ficam mais claros, com letra escura (mais contraste).
-    static let principal = Color(claro: 0x5E3834, escuro: 0x5E3834)
-    // Letra dos botões principais.
+    static let fundoAgrupado = Color(claro: 0xF2F2F7, escuro: 0x0F0F11)
+    // Botões principais: marrom nos dois modos (no escuro, um tom mais claro).
+    static let principal = Color(claro: 0x774D25, escuro: 0x83411D)
+    // Letra dos botões principais (branca nos dois modos).
     static let textoNoBotao = Color(claro: 0xFFFFFF, escuro: 0xFFFFFF)
+    // Etiquetas (tags) de área de atuação: marrom nos dois modos (no escuro, fundo marrom com letra clara).
+    static let etiquetaFundo = Color(claro: 0x774D25, escuro: 0x83411D)
+    static let etiquetaTexto = Color(claro: 0xFFFFFF, escuro: 0xFFFFFF)
+    // Fundo cheio marrom (área escolhida na edição), com a mesma letra dos botões.
+    static let destaqueCheio = Color(claro: 0x774D25, escuro: 0x83411D)
     // Textos de apoio (antes eram o cinza do sistema, que no escuro ficava apagado).
-    static let textoSecundario = Color(claro: 0x6E625F, escuro: 0x98989D)
+    static let textoSecundario = Color(claro: 0x6C6C70, escuro: 0xAEAEB2)
     // Links, aba selecionada, toggle e dia escolhido no calendário.
-    static let destaque = Color(claro: 0x7D4B45, escuro: 0x7D4B45)
+    static let destaque = Color(claro: 0x48484A, escuro: 0xC7C7CC)
     // Cartões e quadrados (avatar). No modo escuro ficam mais claros que o fundo.
-    static let superficie = Color(claro: 0xFFFFFF, escuro: 0x3A2724)
+    static let superficie = Color(claro: 0xFFFFFF, escuro: 0x1C1C1F)
     // Contorno fino dos cartões (some no modo claro, aparece no escuro).
-    static let borda = Color(claro: 0xFFFFFF, escuro: 0x3A2724)
+    static let borda = Color(claro: 0xFFFFFF, escuro: 0x2C2C30)
     // Verde da paleta: "Disponível" e confirmação.
-    static let sucesso = Color(claro: 0x4E7060, escuro: 0x4E7060)
+    static let sucesso = Color(claro: 0x4E7060, escuro: 0x7FB59B)
     // Grossura da letra de todo o app. Opções: .regular (fina), .medium, .semibold, .bold.
     static let pesoDaLetra: Font.Weight = .medium
 }

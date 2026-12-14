@@ -251,6 +251,7 @@ final class AppStore {
         }
 
         try? FileManager.default.removeItem(at: arquivoDaFoto(usuario.id))
+        try? FileManager.default.removeItem(at: arquivoDoAnexo(usuario.id))
         if Chaveiro.ler()?.email == usuario.email { Chaveiro.apagar() }
 
         agendamentos.removeAll { $0.contratanteID == usuario.id || $0.interpreteID == usuario.id }
@@ -271,6 +272,58 @@ final class AppStore {
         perfisPendentes.insert(usuario.id)
         salvar()
         pedirSincronia()
+    }
+
+    // MARK: - Anexo do portfólio (arquivo opcional: PDF, imagem etc.)
+
+    private static let limiteDoAnexo = 10 * 1024 * 1024   // 10 MB
+
+    private var pastaDosAnexos: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("anexos", isDirectory: true)
+    }
+
+    private func arquivoDoAnexo(_ id: UUID) -> URL {
+        pastaDosAnexos.appendingPathComponent("\(id.uuidString).arquivo")
+    }
+
+    // Guarda o arquivo escolhido pela pessoa. Devolve um texto de erro, ou nil se deu certo.
+    func anexarArquivoDoUsuarioAtual(_ origem: URL) -> String? {
+        guard let usuario = usuarioAtual else { return nil }
+        let acesso = origem.startAccessingSecurityScopedResource()
+        defer { if acesso { origem.stopAccessingSecurityScopedResource() } }
+        guard let dados = try? Data(contentsOf: origem) else { return "Não foi possível ler o arquivo." }
+        guard dados.count <= Self.limiteDoAnexo else { return "O arquivo é grande demais. O máximo é 10 MB." }
+        try? FileManager.default.createDirectory(at: pastaDosAnexos, withIntermediateDirectories: true)
+        guard (try? dados.write(to: arquivoDoAnexo(usuario.id))) != nil else { return "Não foi possível guardar o arquivo." }
+        let nome = origem.lastPathComponent
+        atualizarUsuarioAtual {
+            $0.anexoNome = nome
+            $0.anexoVersao = abs($0.anexoVersao ?? 0) + 1
+        }
+        return nil
+    }
+
+    // Tira o anexo. A versão fica negativa (sem arquivo), mas nunca volta a um número já usado.
+    func removerAnexoDoUsuarioAtual() {
+        guard let usuario = usuarioAtual, usuario.temAnexo else { return }
+        try? FileManager.default.removeItem(at: arquivoDoAnexo(usuario.id))
+        atualizarUsuarioAtual {
+            $0.anexoNome = nil
+            $0.anexoVersao = -abs($0.anexoVersao ?? 0)
+        }
+    }
+
+    // Cópia temporária com o nome original, pronta para abrir na pré-visualização.
+    func urlDoAnexo(de usuario: Usuario) -> URL? {
+        guard usuario.temAnexo, let dados = try? Data(contentsOf: arquivoDoAnexo(usuario.id)) else { return nil }
+        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent("anexo-\(usuario.id.uuidString)", isDirectory: true)
+        try? FileManager.default.removeItem(at: pasta)
+        try? FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)
+        let nome = (usuario.anexoNome ?? "").isEmpty ? "anexo" : usuario.anexoNome!
+        let destino = pasta.appendingPathComponent(nome)
+        guard (try? dados.write(to: destino)) != nil else { return nil }
+        return destino
     }
 
     // MARK: - Foto de perfil
@@ -401,9 +454,9 @@ final class AppStore {
         do {
             #if DEBUG
             // Só nos testes pelo Xcode: cria os tipos de registro no CloudKit (uma vez).
-            if !UserDefaults.standard.bool(forKey: "ponte.esquema.criado") {
+            if !UserDefaults.standard.bool(forKey: "ponte.esquema.criado2") {
                 if await nuvem.prepararEsquema() {
-                    UserDefaults.standard.set(true, forKey: "ponte.esquema.criado")
+                    UserDefaults.standard.set(true, forKey: "ponte.esquema.criado2")
                 }
             }
             #endif
@@ -424,6 +477,20 @@ final class AppStore {
                 }
             }
 
+            // Anexos novos ou trocados.
+            var anexosBaixados: [UUID: Data] = [:]
+            var anexosFaltando: Set<UUID> = []
+            for u in remoto.usuarios where u.temAnexo && !perfisPendentes.contains(u.id) {
+                let versaoLocal = usuarios.first(where: { $0.id == u.id })?.anexoVersao
+                let temArquivo = FileManager.default.fileExists(atPath: arquivoDoAnexo(u.id).path)
+                guard versaoLocal != u.anexoVersao || !temArquivo else { continue }
+                if let dados = await nuvem.baixarAnexo(de: u.id) {
+                    anexosBaixados[u.id] = dados
+                } else {
+                    anexosFaltando.insert(u.id)
+                }
+            }
+
             // Usuários (a senha nunca vai para a nuvem, então mantemos a do aparelho).
             for var remotoUsuario in remoto.usuarios {
                 if perfisPendentes.contains(remotoUsuario.id) { continue }
@@ -434,6 +501,14 @@ final class AppStore {
                     try? FileManager.default.removeItem(at: arquivoDaFoto(remotoUsuario.id))
                 } else if fotosFaltando.contains(remotoUsuario.id) {
                     remotoUsuario.fotoVersao = indice.map { usuarios[$0].fotoVersao } ?? 0
+                }
+                if let dados = anexosBaixados[remotoUsuario.id] {
+                    guardarAnexo(dados, de: remotoUsuario.id)
+                } else if !remotoUsuario.temAnexo {
+                    try? FileManager.default.removeItem(at: arquivoDoAnexo(remotoUsuario.id))
+                } else if anexosFaltando.contains(remotoUsuario.id) {
+                    remotoUsuario.anexoVersao = indice.flatMap { usuarios[$0].anexoVersao }
+                    remotoUsuario.anexoNome = indice.flatMap { usuarios[$0].anexoNome }
                 }
                 if let indice {
                     remotoUsuario.senhaHash = usuarios[indice].senhaHash
@@ -478,7 +553,8 @@ final class AppStore {
                 perfisPendentes.contains($0.id) || (!Self.ehExemplo($0) && !idsDosUsuarios.contains($0.id))
             }
             for perfil in perfisParaEnviar {
-                if await nuvem.salvar(usuario: perfil, arquivoDaFoto: arquivoDaFoto(perfil.id)) {
+                if await nuvem.salvar(usuario: perfil, arquivoDaFoto: arquivoDaFoto(perfil.id),
+                                      arquivoDoAnexo: arquivoDoAnexo(perfil.id)) {
                     // Se o perfil mudou durante o envio, continua pendente.
                     if usuarios.first(where: { $0.id == perfil.id }) == perfil { perfisPendentes.remove(perfil.id) }
                 } else {
@@ -517,6 +593,11 @@ final class AppStore {
 
     private func mostrarAviso(_ texto: String?) {
         if avisoNuvem != texto { avisoNuvem = texto }
+    }
+
+    private func guardarAnexo(_ dados: Data, de id: UUID) {
+        try? FileManager.default.createDirectory(at: pastaDosAnexos, withIntermediateDirectories: true)
+        try? dados.write(to: arquivoDoAnexo(id))
     }
 
     private func guardarFoto(_ dados: Data, de id: UUID) {

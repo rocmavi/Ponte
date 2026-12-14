@@ -3,15 +3,15 @@ import SwiftUI
 // Etiqueta (tag) arredondada, usada para áreas de atuação e disponibilidade.
 struct Etiqueta: View {
     let texto: String
-    var cor: Color = Tema.destaque
+    var cor: Color? = nil   // sem cor: usa o marrom padrão das áreas
 
     var body: some View {
         Text(texto)
             .font(.caption.weight(.medium))
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(Capsule().fill(cor.opacity(0.15)))
-            .foregroundStyle(cor)
+            .background(Capsule().fill(cor.map { $0.opacity(0.18) } ?? Tema.etiquetaFundo))
+            .foregroundStyle(cor ?? Tema.etiquetaTexto)
     }
 }
 
@@ -36,7 +36,9 @@ struct FluxoDeEtiquetas: Layout {
             alturaDaLinha = max(alturaDaLinha, tamanho.height)
             maior = max(maior, x - espaco)
         }
-        return CGSize(width: maior, height: y + alturaDaLinha)
+        // Ocupa a largura oferecida. Se devolvesse só a largura da linha mais comprida, a hora de
+        // posicionar quebraria linhas diferentes das contadas aqui e as etiquetas se sobreporiam.
+        return CGSize(width: largura.isFinite ? largura : maior, height: y + alturaDaLinha)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -103,7 +105,7 @@ struct CampoDeAreas: View {
     @Environment(AppStore.self) private var store
 
     static let sugestoes = ["Saúde", "Educação", "Eventos", "Jurídico", "Empresas", "Religioso",
-                            "Cultura e arte", "Governo", "Turismo", "Esporte"]
+                            "Mídia e TV", "Cultura e arte", "Governo", "Turismo", "Esporte"]
 
     private func igual(_ a: String, _ b: String) -> Bool {
         a.localizedCaseInsensitiveCompare(b) == .orderedSame
@@ -161,7 +163,7 @@ struct CampoDeAreas: View {
                                 .font(.subheadline.weight(.medium))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
-                                .background(Capsule().fill(ligada ? Tema.destaque : Color.clear))
+                                .background(Capsule().fill(ligada ? Tema.destaqueCheio : Color.clear))
                                 .overlay(Capsule().stroke(Tema.destaque.opacity(0.5), lineWidth: 1))
                                 .foregroundStyle(ligada ? Tema.textoNoBotao : Tema.destaque)
                         }
@@ -209,3 +211,4 @@ struct CampoDeAreas: View {
         .environment(PreviewDados.comInterprete())
         .temaPonte()
 }
+

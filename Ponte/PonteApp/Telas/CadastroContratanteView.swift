@@ -11,6 +11,8 @@ struct CadastroContratanteView: View {
     @State private var tipo = "Empresa"
     @State private var telefone = ""
     @State private var cidade = ""
+    @State private var redesSociais = ""
+    @State private var portfolio = ""
     @State private var mensagemDeErro: String?
 
     private let tipos = ["Empresa", "Escola ou faculdade", "Eventos", "Pessoa física"]
@@ -40,6 +42,10 @@ struct CadastroContratanteView: View {
                     LinhaCampo(titulo: "Telefone", texto: $telefone,
                                placeholder: "(00) 90000-0000", teclado: .phonePad)
                     LinhaCampo(titulo: "Cidade", texto: $cidade, placeholder: "Sua cidade")
+                    LinhaCampo(titulo: "Redes sociais", texto: $redesSociais,
+                               placeholder: "@usuario, link do LinkedIn (opcional)")
+                    LinhaCampo(titulo: "Portfólio", texto: $portfolio,
+                               placeholder: "Link do site ou Drive (opcional)", teclado: .URL)
 
                 Button("Concluir cadastro", action: concluir)
                     .buttonStyle(PilulaPrincipal())
@@ -67,7 +73,9 @@ struct CadastroContratanteView: View {
                                          telefone: telefone,
                                          cidade: cidade,
                                          organizacao: organizacao,
-                                         tipoContratante: tipo))
+                                         tipoContratante: tipo,
+                                         redesSociais: redesSociais,
+                                         portfolio: portfolio.trimmingCharacters(in: .whitespaces).isEmpty ? nil : portfolio))
         } catch {
             mensagemDeErro = error.localizedDescription
         }

@@ -53,6 +53,13 @@ final class Nuvem {
         return tudo
     }
 
+    func baixarAnexo(de usuarioID: UUID) async -> Data? {
+        let id = CKRecord.ID(recordName: usuarioID.uuidString)
+        guard let registro = try? await banco.record(for: id),
+              let arquivo = (registro["anexo"] as? CKAsset)?.fileURL else { return nil }
+        return try? Data(contentsOf: arquivo)
+    }
+
     func baixarFoto(de usuarioID: UUID) async -> Data? {
         let id = CKRecord.ID(recordName: usuarioID.uuidString)
         guard let registro = try? await banco.record(for: id),
@@ -63,7 +70,7 @@ final class Nuvem {
     // MARK: - Escrita (devolvem true quando deu certo)
 
     // Nunca enviamos a senha: ela fica só no aparelho onde a conta foi criada.
-    func salvar(usuario: Usuario, arquivoDaFoto: URL?) async -> Bool {
+    func salvar(usuario: Usuario, arquivoDaFoto: URL?, arquivoDoAnexo: URL? = nil) async -> Bool {
         var copia = usuario
         copia.senhaHash = ""
         guard let registro = montar(Tipo.usuario, id: copia.id, valor: copia) else { return false }
@@ -72,6 +79,14 @@ final class Nuvem {
             registro["foto"] = CKAsset(fileURL: arquivo)
         } else if usuario.fotoVersao <= 0 {
             registro["foto"] = nil   // foto removida: apaga também da nuvem
+        }
+        // Anexo do portfólio: só mexe no campo quando a pessoa já usou o recurso (evita erro em quem nunca anexou).
+        if let versao = usuario.anexoVersao {
+            if versao > 0, let arquivo = arquivoDoAnexo, FileManager.default.fileExists(atPath: arquivo.path) {
+                registro["anexo"] = CKAsset(fileURL: arquivo)
+            } else if versao <= 0 {
+                registro["anexo"] = nil
+            }
         }
         return await gravar([registro])
     }
@@ -135,7 +150,10 @@ final class Nuvem {
         for tipo in [Tipo.usuario, Tipo.agendamento, Tipo.resposta] {
             let registro = CKRecord(recordType: tipo, recordID: CKRecord.ID(recordName: "modelo-\(tipo)"))
             registro["json"] = "{}"
-            if tipo == Tipo.usuario { registro["foto"] = CKAsset(fileURL: modelo) }
+            if tipo == Tipo.usuario {
+                registro["foto"] = CKAsset(fileURL: modelo)
+                registro["anexo"] = CKAsset(fileURL: modelo)
+            }
             registros.append(registro)
         }
         guard await gravar(registros) else { return false }
