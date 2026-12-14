@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import CryptoKit
+import CloudKit
 import UIKit
 
 enum ErroApp: LocalizedError {
@@ -414,11 +415,15 @@ final class AppStore {
     // O intérprete pode cancelar um agendamento que já aceitou (por exemplo, se depois de
     // conversar no WhatsApp ele não concordar com o combinado). O horário volta a ficar livre
     // e o contato dele deixa de aparecer para o solicitante.
+    // O solicitante também pode cancelar o que pediu (enquanto está pendente ou aceito).
     func cancelarAgendamento(id: UUID) {
-        guard let atual = usuarioAtual, atual.papel == .interprete,
-              let indice = agendamentos.firstIndex(where: { $0.id == id }),
-              agendamentos[indice].interpreteID == atual.id,
-              agendamentos[indice].status == .aceito else { return }
+        guard let atual = usuarioAtual,
+              let indice = agendamentos.firstIndex(where: { $0.id == id }) else { return }
+        let agendamento = agendamentos[indice]
+        let podeComoInterprete = agendamento.interpreteID == atual.id && agendamento.status == .aceito
+        let podeComoSolicitante = agendamento.contratanteID == atual.id
+            && (agendamento.status == .pendente || agendamento.status == .aceito)
+        guard podeComoInterprete || podeComoSolicitante else { return }
         agendamentos[indice].status = .cancelado
         salvar()
         pedirSincronia()
@@ -575,6 +580,15 @@ final class AppStore {
                 }
             }
 
+            // O solicitante grava o próprio cancelamento (se foi o intérprete que cancelou, a nuvem já tem).
+            for pedido in agendamentos
+            where pedido.status == .cancelado && pedido.contratanteID == usuarioAtual?.id
+                && remoto.respostas[pedido.id] != .cancelado {
+                if !(await nuvem.salvarCancelamento(agendamentoID: pedido.id)) {
+                    tudoEnviado = false
+                }
+            }
+
             salvar()
 
             if tudoEnviado {
@@ -585,6 +599,9 @@ final class AppStore {
                 if falhasSeguidas >= 2 { mostrarAviso(await nuvem.motivoDaFalhaAoGravar()) }
             }
         } catch {
+            // Cancelamento não é falha de verdade: tenta de novo na próxima rodada, sem avisar.
+            if error is CancellationError || (error as? CKError)?.code == .operationCancelled
+                || (error as? URLError)?.code == .cancelled { return }
             print("Nuvem: erro ao sincronizar:", error)
             falhasSeguidas += 1
             if falhasSeguidas >= 2 { mostrarAviso(Nuvem.mensagem(para: error)) }

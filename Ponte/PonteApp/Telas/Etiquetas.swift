@@ -211,4 +211,3 @@ struct CampoDeAreas: View {
         .environment(PreviewDados.comInterprete())
         .temaPonte()
 }
-

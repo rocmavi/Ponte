@@ -37,7 +37,7 @@ struct CriarContaView: View {
                     LinhaCampo(titulo: "E-mail:", texto: $email,
                                placeholder: "nome@email.com", teclado: .emailAddress)
                     LinhaCampo(titulo: "Senha:", texto: $senha, placeholder: "Senha", seguro: true)
-                    LinhaCampo(titulo: "Senha conf.:", texto: $confirmacao,
+                    LinhaCampo(titulo: "Senha:", texto: $confirmacao,
                                placeholder: "Repita a senha", seguro: true)
                 }
 

@@ -58,7 +58,9 @@ struct RaizView: View {
         .task(id: fase) {
             guard fase == .active else { return }
             while !Task.isCancelled {
-                await store.sincronizar()
+                // A sincronização roda em uma tarefa solta: se a tela mudar de estado (ativa/inativa)
+                // no meio, o download não é cancelado e não aparece "Operation was cancelled".
+                await Task { await store.sincronizar() }.value
                 try? await Task.sleep(for: .seconds(5))
             }
         }

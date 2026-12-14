@@ -5,7 +5,10 @@ import SwiftUI
 struct PerfilInterpreteView: View {
     let interpreteID: UUID
     var comAgendar = true   // false quando o perfil abre pelo cartão de "Meus agendamentos"
+    var agendamentoID: UUID? = nil   // o agendamento do cartão aberto (para cancelar ou apagar)
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var voltar
+    @State private var confirmarCancelamento = false
 
     // Mensagem pronta do WhatsApp: usa o agendamento aceito com esse intérprete, se houver.
     private func textoDoWhatsApp(para interprete: Usuario) -> String {
@@ -18,6 +21,29 @@ struct PerfilInterpreteView: View {
             return aceito.textoParaOInterprete(nomeDoInterprete: interprete.nome, nomeDoContratante: meuNome)
         }
         return "Olá, \(interprete.nome)! Aqui é \(meuNome), pelo Ponte. Podemos conversar?"
+    }
+
+    // Cancelar (enquanto pendente ou aceito) e, depois de cancelado ou recusado, apagar da lista.
+    @ViewBuilder
+    private func acoesDoAgendamento(_ agendamento: Agendamento) -> some View {
+        VStack(spacing: 10) {
+            switch agendamento.status {
+            case .pendente, .aceito:
+                Button("Cancelar agendamento") { confirmarCancelamento = true }
+                    .buttonStyle(PilulaPerigo())
+            case .cancelado, .recusado:
+                Text(agendamento.status == .cancelado ? "Este agendamento foi cancelado." : "Esta solicitação foi recusada.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.textoSecundario)
+                Button("Apagar da lista") {
+                    store.apagarAgendamentoDaLista(id: agendamento.id)
+                    voltar()
+                }
+                .buttonStyle(PilulaPerigo())
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 32)
     }
 
     var body: some View {
@@ -75,10 +101,22 @@ struct PerfilInterpreteView: View {
                             }
                         }
                         .padding(.horizontal, 20)
+
+                        if let agendamentoID, let agendamento = store.agendamento(id: agendamentoID) {
+                            acoesDoAgendamento(agendamento)
+                        }
                     }
                 }
             }
             .fundoPonte()
+            .alert("Cancelar este agendamento?", isPresented: $confirmarCancelamento) {
+                Button("Cancelar agendamento", role: .destructive) {
+                    if let agendamentoID { store.cancelarAgendamento(id: agendamentoID) }
+                }
+                Button("Voltar", role: .cancel) {}
+            } message: {
+                Text("O horário volta a ficar livre e o intérprete será avisado.")
+            }
             .navigationTitle(interprete.nome)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)

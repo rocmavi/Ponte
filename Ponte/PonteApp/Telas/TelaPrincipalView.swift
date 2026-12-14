@@ -53,15 +53,6 @@ struct TelaPrincipalView: View {
         .accessibilityLabel("Conta")
     }
 
-    // Só dá para apagar da lista o que já terminou: cancelado ou recusado.
-    private func podeApagar(_ agendamento: Agendamento) -> Bool {
-        agendamento.status == .cancelado || agendamento.status == .recusado
-    }
-
-    private func apagar(_ agendamento: Agendamento) {
-        withAnimation { store.apagarAgendamentoDaLista(id: agendamento.id) }
-    }
-
     // MARK: - Contratante
 
     @ViewBuilder
@@ -82,17 +73,14 @@ struct TelaPrincipalView: View {
             } else {
                 ForEach(agendamentos) { agendamento in
                     // Tocar no cartão abre o perfil do intérprete (lá fica o contato).
-                    // Cancelado ou recusado: arrastar o cartão mostra "Apagar".
-                    LinhaDeslizavel(rotulo: "Apagar", simbolo: "trash",
-                                    ativo: podeApagar(agendamento),
-                                    acao: { apagar(agendamento) }) {
-                        NavigationLink {
-                            PerfilInterpreteView(interpreteID: agendamento.interpreteID, comAgendar: false)
-                        } label: {
-                            cartaoDoAgendamento(agendamento)
-                        }
-                        .buttonStyle(.plain)
+                    // Cancelar e apagar ficam dentro da tela que abre.
+                    NavigationLink {
+                        PerfilInterpreteView(interpreteID: agendamento.interpreteID, comAgendar: false,
+                                            agendamentoID: agendamento.id)
+                    } label: {
+                        cartaoDoAgendamento(agendamento)
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -146,18 +134,13 @@ struct TelaPrincipalView: View {
             } else {
                 ForEach(solicitacoes) { solicitacao in
                     // Tocar no cartão abre o perfil do solicitante, onde você aceita ou recusa.
-                    // Cancelar é só pelo botão dentro da solicitação. Cancelado ou recusado:
-                    // arrastar o cartão mostra "Apagar".
-                    LinhaDeslizavel(rotulo: "Apagar", simbolo: "trash",
-                                    ativo: podeApagar(solicitacao),
-                                    acao: { apagar(solicitacao) }) {
-                        NavigationLink {
-                            PerfilContratanteView(agendamento: solicitacao)
-                        } label: {
-                            cartaoDaSolicitacao(solicitacao)
-                        }
-                        .buttonStyle(.plain)
+                    // Cancelar e apagar ficam dentro da solicitação.
+                    NavigationLink {
+                        PerfilContratanteView(agendamento: solicitacao)
+                    } label: {
+                        cartaoDaSolicitacao(solicitacao)
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -203,72 +186,4 @@ struct TelaPrincipalView: View {
     }
     .environment(PreviewDados.comInterprete())
     .temaPonte()
-}
-
-// Cartão que desliza para o lado e mostra um botão vermelho (como as ações de deslizar do iPhone).
-// Só desliza quando "ativo" é verdadeiro.
-struct LinhaDeslizavel<Conteudo: View>: View {
-    let rotulo: String
-    let simbolo: String
-    var ativo = true
-    let acao: () -> Void
-    @ViewBuilder let conteudo: () -> Conteudo
-
-    @State private var deslocamento: CGFloat = 0
-    @State private var aberto = false
-    private let largura: CGFloat = 140
-
-    private func fechar() {
-        withAnimation(.snappy) {
-            deslocamento = 0
-            aberto = false
-        }
-    }
-
-    var body: some View {
-        ZStack(alignment: .trailing) {
-            if ativo {
-                Button {
-                    fechar()
-                    acao()
-                } label: {
-                    Label(rotulo, systemImage: simbolo)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: largura - 16, height: 56)
-                        .background(Capsule().fill(Color.red))
-                }
-                .buttonStyle(.plain)
-                .opacity(min(1, -deslocamento / 60))
-                .accessibilityHidden(!aberto)
-            }
-
-            conteudo()
-                .offset(x: deslocamento)
-                .allowsHitTesting(!aberto)
-                .overlay {
-                    if aberto {
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .offset(x: deslocamento)
-                            .onTapGesture { fechar() }
-                    }
-                }
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 20)
-                        .onChanged { valor in
-                            guard ativo, abs(valor.translation.width) > abs(valor.translation.height) else { return }
-                            let base: CGFloat = aberto ? -largura : 0
-                            deslocamento = min(0, max(-largura - 20, base + valor.translation.width))
-                        }
-                        .onEnded { _ in
-                            guard ativo else { return }
-                            withAnimation(.snappy) {
-                                aberto = deslocamento < -largura / 2
-                                deslocamento = aberto ? -largura : 0
-                            }
-                        }
-                )
-        }
-    }
 }

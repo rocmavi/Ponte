@@ -45,7 +45,8 @@ final class Nuvem {
             if let resposta: RespostaNaNuvem = decodificar(registro) {
                 if resposta.cancelado == true {
                     tudo.respostas[resposta.agendamentoID] = .cancelado
-                } else {
+                } else if tudo.respostas[resposta.agendamentoID] != .cancelado {
+                    // Um cancelamento (de qualquer um dos lados) vale mais que aceitar ou recusar.
                     tudo.respostas[resposta.agendamentoID] = resposta.aceito ? .aceito : .recusado
                 }
             }
@@ -107,10 +108,19 @@ final class Nuvem {
         return await gravar([registro])
     }
 
+    // O solicitante cancela o próprio agendamento. É um registro dele (só quem criou pode gravar),
+    // do mesmo tipo da resposta do intérprete, e vale como "cancelado".
+    func salvarCancelamento(agendamentoID: UUID) async -> Bool {
+        let resposta = RespostaNaNuvem(agendamentoID: agendamentoID, aceito: true, cancelado: true)
+        guard let registro = montar(Tipo.resposta, nome: "cancelamento-\(agendamentoID.uuidString)", valor: resposta) else { return false }
+        return await gravar([registro])
+    }
+
     // Apaga da nuvem tudo o que a pessoa criou: perfil, pedidos que fez e respostas que deu. Devolve false se algo falhar (aí a conta não é apagada no aparelho).
     func excluirConta(usuarioID: UUID, pedidos: [UUID], respostas: [UUID]) async -> Bool {
         var nomes = [usuarioID.uuidString]
         nomes += pedidos.map(\.uuidString)
+        nomes += pedidos.map { "cancelamento-\($0.uuidString)" }
         nomes += respostas.map { "resposta-\($0.uuidString)" }
         let ids = nomes.map { CKRecord.ID(recordName: $0) }
 

@@ -9,6 +9,7 @@ struct PerfilContratanteView: View {
     @State private var confirmarRecusa = false
     @State private var confirmarCancelamento = false
     @State private var mostrandoAceite = false
+    @Environment(\.dismiss) private var voltar
 
     var body: some View {
         // Sempre a versão mais nova do pedido (o status muda ao aceitar ou recusar).
@@ -115,6 +116,14 @@ struct PerfilContratanteView: View {
         }
     }
 
+    private func apagarDaLista(_ atual: Agendamento) -> some View {
+        Button("Apagar da lista") {
+            store.apagarAgendamentoDaLista(id: atual.id)
+            voltar()
+        }
+        .buttonStyle(PilulaPerigo())
+    }
+
     @ViewBuilder
     private func rodape(_ atual: Agendamento, contratante: Usuario) -> some View {
         let nomeDoInterprete = store.usuarioAtual?.nome ?? ""
@@ -143,13 +152,15 @@ struct PerfilContratanteView: View {
                 Button("Cancelar agendamento") { confirmarCancelamento = true }
                     .buttonStyle(PilulaPerigo())
             case .cancelado:
-                Text("Você cancelou este agendamento.")
+                Text("Este agendamento foi cancelado.")
                     .font(.footnote)
                     .foregroundStyle(Tema.textoSecundario)
+                apagarDaLista(atual)
             case .recusado:
                 Text("Você recusou esta solicitação.")
                     .font(.footnote)
                     .foregroundStyle(Tema.textoSecundario)
+                apagarDaLista(atual)
             }
         }
         .padding(.horizontal, 20)
